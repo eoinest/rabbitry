@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test'
 const base = process.env.RABBITRY_URL || 'http://localhost:5173'
+test('only the signed-out welcome screen offers a sample herd', async ({ page }) => {
+  const user = { name: 'Sample', email: 'sample@example.org' }
+  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user: null } }))
+  await page.goto(base)
+  await expect(page.getByRole('link', { name: /Sign in/ })).toBeVisible()
+  const sample = page.getByRole('button', { name: 'Try a sample herd' })
+  await expect(sample).toBeVisible()
+
+  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user } }))
+  await page.route('**/api/herd', (r) =>
+    r.fulfill({ json: { version: 0, data: null, email: user.email } }),
+  )
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(sample).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add rabbit' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import file' })).toBeVisible()
+})
+
 test('demo pedigree, PDF and temporary records', async ({ page }) => {
   await page.goto(base)
   await page.getByText('Try a sample herd').click()

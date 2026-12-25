@@ -181,15 +181,17 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
               </button>
               {menu(true)}
             </div>
-            <button
-              className="link mt-5"
-              onClick={() => {
-                setDemo(sample())
-                home()
-              }}
-            >
-              Try a sample herd
-            </button>
+            {!session.user && (
+              <button
+                className="link mt-5"
+                onClick={() => {
+                  setDemo(sample())
+                  home()
+                }}
+              >
+                Try a sample herd
+              </button>
+            )}
           </section>
         ) : (
           <Records key={kind} herd={herd} kind={kind} open={open} issues={issues} />
