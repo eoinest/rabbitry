@@ -35,3 +35,52 @@ test('local record persists and can be archived', async ({ page }) => {
   await page.getByRole('button', { name: 'Archived', exact: true }).click()
   await expect(page.getByRole('button', { name: /Meadow/ })).toBeVisible()
 })
+
+test('import, review, search, and re-export Rabbit Register XML', async ({ page }) => {
+  await page.goto(base)
+  const xml =
+    '<ExportedData><Animals><Record><CID>17</CID><Name>Ruby</Name><Sex>Doe</Sex><Ear_Num>XR4</Ear_Num><DamKey>17</DamKey></Record></Animals><Journal><Record><ID>6</ID><TEXTENTRY>sample</TEXTENTRY></Record></Journal></ExportedData>'
+  await page.getByRole('button', { name: 'Import file' }).click()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'sample.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) })
+  await expect(page.getByText(/flagged for review/)).toBeVisible()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Review', exact: true }).click()
+  await page.getByLabel('Search records').fill('XR4')
+  await page.getByRole('button', { name: /Ruby/ }).click()
+  await expect(page.getByText('Circular ancestry')).toBeVisible()
+  await page.getByRole('button', { name: 'Import or export' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Rabbit Register/ }).click()
+  const stream = await (await download).createReadStream()
+  const chunks = []
+  for await (const chunk of stream) chunks.push(chunk)
+  expect(Buffer.concat(chunks).toString()).toEqual(xml)
+})
+
+test('account changes never overwrite a newer herd', async ({ page }) => {
+  const user = { name: 'Sample', email: 'sample@example.org' }
+  const record = { version: 0, data: null as unknown, email: user.email }
+  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user } }))
+  await page.route('**/api/herd', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: record })
+    const { data, version, email } = r.request().postDataJSON()
+    if (version !== record.version || email !== record.email) return r.fulfill({ status: 409 })
+    record.data = data
+    return r.fulfill({ json: { version: ++record.version } })
+  })
+  await page.goto(base)
+  await page.getByText('Add rabbit').click()
+  await page.getByLabel('Name', { exact: true }).fill('Cloud')
+  await page.getByText('Save', { exact: true }).click()
+  await page.getByRole('heading', { name: 'Cloud' }).waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: /Cloud/ }).click()
+  await page.getByText('Edit', { exact: true }).click()
+  record.version++
+  await page.getByLabel('Name', { exact: true }).fill('New name')
+  await page.getByText('Save', { exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('changed in another tab')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('New name')
+})
