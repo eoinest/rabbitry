@@ -1,3 +1,4 @@
+import { BreedPicker } from './BreedPicker'
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   archived,
@@ -277,7 +278,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
                 <option value="female">Doe</option>
               </select>
             </Field>
-            {field(row, 'breed', 'Breed', 'text', true)}
+            <BreedPicker value={row.breed} onChange={(breed) => patch({ breed })} />
             {field(row, 'color', 'Color')}
             {field(row, 'dob', 'Date of birth', 'date')}
           </>
