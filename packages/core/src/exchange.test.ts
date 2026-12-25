@@ -132,3 +132,15 @@ it.skipIf(!process.env.RABBITRY_XML)(
   },
   30000,
 )
+
+it('preserves journal entries when the last animal is deleted', () => {
+  const source =
+    '<ExportedData><Animals><Record><CID>1</CID><Name>Hazel</Name></Record></Animals><Journal><Record><ID>6</ID></Record></Journal></ExportedData>'
+  const herd = importXml(source)
+  herd.rabbits = []
+  const out = exportXml(herd)
+  expect(out).not.toContain('Hazel')
+  expect(out).toContain('<Journal>')
+  expect(importXml(out).rabbits).toEqual([])
+  expect(() => importXml('<ExportedData><Animals><Bad/></Animals></ExportedData>')).toThrow()
+})

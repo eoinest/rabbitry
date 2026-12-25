@@ -20,7 +20,8 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
   const [busy, setBusy] = useState(false)
   const herd = demo ?? saved.data
   const issues = useMemo(() => review(herd), [herd])
-  const empty = !herd.rabbits.length && !herd.litters.length && !herd.wool.length
+  const empty =
+    !herd.rabbits.length && !herd.litters.length && !herd.wool.length && !herd.originalXml
   function home(k: Kind = 'rabbits') {
     setKind(k)
     setPage('list')
@@ -41,7 +42,8 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
         setSaved(await save(session, saved.version, data))
         setDemo(null)
       }
-      if (replace) home()
+      const deleted = kind === 'rabbits' && id && !data.rabbits.some((rabbit) => rabbit.id === id)
+      if (replace || deleted) home()
       else if (kind === 'rabbits') open(id || data.rabbits.at(-1)!.id)
       else home(kind)
     } catch (e) {

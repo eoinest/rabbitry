@@ -52,7 +52,7 @@ function unique(rows: { id: string }[], label: string) {
 }
 
 function validate(herd: Herd) {
-  if (!herd.rabbits.length) throw new Error('No rabbits found in this file.')
+  if (!herd.rabbits.length && !herd.originalXml) throw new Error('No rabbits found in this file.')
   unique(herd.rabbits, 'rabbits')
   unique(herd.litters, 'litters')
   unique(herd.wool, 'wool')
@@ -192,6 +192,10 @@ function readWool(node: Element): Wool {
 
 export function importXml(text: string): Herd {
   const root = parse(text)
+  const section = child(root, 'Animals')
+  if (!section || (section.children.length && !child(section, 'Record'))) {
+    throw new Error('Expected a Rabbit Register Animals section.')
+  }
   return validate({
     rabbits: records(root, 'Animals').map(readAnimal),
     litters: records(root, 'Litters').map(readLitter),

@@ -1,3 +1,4 @@
+import { DeleteRabbit } from './DeleteRabbit'
 import { BreedPicker } from './BreedPicker'
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
@@ -97,7 +98,7 @@ export function blank(herd: Herd, kind: Kind): Row {
   // Never let a newly generated ID adopt an unresolved imported reference.
   if (kind === 'rabbits') {
     for (const r of [...herd.rabbits, ...herd.litters]) ids.push(r.sireId, r.damId)
-    for (const w of herd.wool) ids.push(w.rabbitId)
+    for (const w of herd.wool) ids.push(w.rabbitId, w.rabbitId.replace(/^-(?=\d+$)/, ''))
   }
   let n = ids.reduce((max, id) => (Number.isSafeInteger(+id) ? Math.max(max, +id) : max), 0) + 1
   if (!Number.isSafeInteger(n)) n = 1
@@ -345,24 +346,19 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
                 </fieldset>
               </div>
             </details>
-            <label className="col-span-full flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-neutral-900"
-                checked={archived(row)}
-                onChange={(e) =>
-                  patch({
-                    area:
-                      e.target.checked === archived(before)
-                        ? before.area
-                        : e.target.checked
-                          ? 'Arch._I:Arch._I'
-                          : 'Active_I:Active',
-                  })
-                }
-              />
-              Archived
-            </label>
+            {archived(before) && (
+              <label className="col-span-full flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-neutral-900"
+                  checked={!archived(row)}
+                  onChange={(event) =>
+                    patch({ area: event.target.checked ? 'Active_I:Active' : before.area })
+                  }
+                />
+                Restore to active rabbits
+              </label>
+            )}
           </>
         )}
         {'born' in row && (
@@ -407,6 +403,15 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
         </p>
       )}
       <div className="mt-6 flex justify-end gap-3 text-sm font-medium">
+        {id && 'sex' in before && (
+          <DeleteRabbit
+            herd={herd}
+            rabbit={before}
+            busy={busy}
+            onSave={onSave}
+            onError={setError}
+          />
+        )}
         <button
           type="button"
           disabled={busy}

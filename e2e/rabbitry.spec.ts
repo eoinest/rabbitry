@@ -18,7 +18,7 @@ test('demo pedigree, PDF and temporary records', async ({ page }) => {
   await page.reload()
   await expect(page.getByText('Try a sample herd')).toBeVisible()
 })
-test('local record persists and can be archived', async ({ page }) => {
+test('local record persists and can be deleted', async ({ page }) => {
   await page.goto(base)
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Meadow')
@@ -28,12 +28,11 @@ test('local record persists and can be archived', async ({ page }) => {
   await page.reload()
   await page.getByRole('button', { name: /Meadow/ }).click()
   await page.getByText('Edit', { exact: true }).click()
-  await page.getByLabel('Archived').check()
-  await page.getByText('Save', { exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
-  await page.getByRole('navigation').getByText('Rabbits').click()
-  await page.getByRole('button', { name: 'Archived', exact: true }).click()
-  await expect(page.getByRole('button', { name: /Meadow/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Delete rabbit' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete rabbit' }).click()
+  await expect(page.getByText('Try a sample herd')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Try a sample herd')).toBeVisible()
 })
 
 test('import, review, search, and re-export Rabbit Register XML', async ({ page }) => {
