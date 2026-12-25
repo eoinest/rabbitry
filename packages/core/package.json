@@ -1,0 +1,22 @@
+{
+  "name": "@rabbitry/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./model": "./src/model.ts",
+    "./exchange": "./src/exchange.ts",
+    "./review": "./src/review.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@pedigree/iagarb": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/jsdom": "latest",
+    "jsdom": "latest",
+    "vitest": "latest"
+  }
+}

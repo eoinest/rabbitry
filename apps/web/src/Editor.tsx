@@ -1,0 +1,426 @@
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  archived,
+  newAnimal,
+  type Animal,
+  type Herd,
+  type Kind,
+  type Litter,
+  type Wool,
+} from '@rabbitry/core/model'
+
+type Row = Animal | Litter | Wool
+type Props = {
+  herd: Herd
+  kind: Kind
+  id: string
+  onSave: (next: Herd) => void
+  onCancel: () => void
+  busy: boolean
+}
+
+const control =
+  'w-full min-w-0 rounded-md bg-neutral-50 px-3 text-base sm:text-sm outline-none focus:ring-2 focus:ring-neutral-700 placeholder:text-neutral-400'
+const input = control + ' h-10'
+
+function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <label className={wide ? 'col-span-2 min-w-0' : 'min-w-0'}>
+      <span className="mb-1.5 block text-[11px] font-medium tracking-wide text-neutral-600 uppercase">
+        {label}
+      </span>
+      {children}
+    </label>
+  )
+}
+
+function Picker({
+  label,
+  rabbits,
+  value,
+  fallback,
+  onChange,
+  required,
+}: {
+  label: string
+  rabbits: Animal[]
+  value: string
+  fallback?: string
+  onChange: (id: string) => void
+  required?: boolean
+}) {
+  const list = useId()
+  const options = useMemo(
+    () =>
+      new Map(
+        rabbits.map((r) => [[r.name, r.tattoo, '#' + r.id].filter(Boolean).join(' · '), r.id]),
+      ),
+    [rabbits],
+  )
+  const choices = useMemo(
+    () => [...options].map(([text, id]) => <option key={id} value={text} />),
+    [options],
+  )
+  const [query, setQuery] = useState(() => {
+    if (!value) return fallback || ''
+    return [...options].find(([, id]) => id === value)?.[0] ?? 'Unlinked #' + value
+  })
+  return (
+    <Field label={label} wide>
+      <input
+        type="search"
+        list={list}
+        required={required}
+        className={input}
+        autoComplete="off"
+        placeholder="Search by name, tattoo or ID"
+        value={query}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          const next = e.target.value
+          setQuery(next)
+          const id = options.get(next)
+          e.target.setCustomValidity(
+            next && !id ? 'Choose a rabbit from the list or clear the field.' : '',
+          )
+          if (id || !next) onChange(id ?? '')
+        }}
+      />
+      <datalist id={list}>{choices}</datalist>
+    </Field>
+  )
+}
+
+export function blank(herd: Herd, kind: Kind): Row {
+  const ids = herd[kind].map((row) => row.id)
+  // Never let a newly generated ID adopt an unresolved imported reference.
+  if (kind === 'rabbits') {
+    for (const r of [...herd.rabbits, ...herd.litters]) ids.push(r.sireId, r.damId)
+    for (const w of herd.wool) ids.push(w.rabbitId)
+  }
+  let n = ids.reduce((max, id) => (Number.isSafeInteger(+id) ? Math.max(max, +id) : max), 0) + 1
+  if (!Number.isSafeInteger(n)) n = 1
+  while (ids.includes(String(n))) n++
+  const id = String(n)
+  if (kind === 'rabbits') return newAnimal(id)
+  if (kind === 'litters')
+    return {
+      id,
+      sireId: '',
+      damId: '',
+      bred: '',
+      born: '',
+      weaned: '',
+      numberBorn: '',
+      numberWeaned: '',
+      notes: '',
+    }
+  return {
+    id,
+    rabbitId: '',
+    date: '',
+    prime: '',
+    grade2: '',
+    combings: '',
+    bodyWeight: '',
+    notes: '',
+  }
+}
+
+// Walk descendants only once, even when the imported pedigree already contains loops.
+export function descendants(animals: Animal[], id: string) {
+  const children = new Map<string, string[]>()
+  for (const r of animals) {
+    for (const parent of [r.sireId, r.damId]) {
+      if (!parent) continue
+      if (!children.has(parent)) children.set(parent, [])
+      children.get(parent)!.push(r.id)
+    }
+  }
+  const seen = new Set([id])
+  for (const key of seen) for (const child of children.get(key) ?? []) seen.add(child)
+  return seen
+}
+
+// Non-ISO dates from a CSV remain editable as text. Their day/month order can be ambiguous.
+function isoDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)
+}
+
+export function validate(row: Row, before: Row, herd: Herd, creating: boolean) {
+  if ('sex' in row && 'sex' in before) {
+    if (!row.name.trim() && !row.tattoo.trim() && (creating || before.name || before.tattoo))
+      return 'Enter a name or tattoo to identify this rabbit.'
+    if (isoDate(row.dob) && row.dob !== before.dob) {
+      const offspring = [...herd.rabbits, ...herd.litters].filter(
+        (r) => r.sireId === row.id || r.damId === row.id,
+      )
+      if (
+        offspring.some((r) => {
+          const born = 'dob' in r ? r.dob : r.born
+          return isoDate(born) && born <= row.dob
+        })
+      )
+        return 'Check the birth date. This rabbit has offspring born on or before that day.'
+    }
+    if (row.sex !== before.sex && row.sex) {
+      const key = row.sex === 'male' ? 'damId' : 'sireId'
+      if ([...herd.rabbits, ...herd.litters].some((child) => child[key] === row.id))
+        return 'The selected sex conflicts with a parent link. Check the offspring first.'
+    }
+  }
+  if ('sireId' in row && 'sireId' in before) {
+    if (
+      row.sireId &&
+      row.sireId === row.damId &&
+      (row.sireId !== before.sireId || row.damId !== before.damId)
+    )
+      return 'Choose different rabbits for sire and dam.'
+    const dob = 'dob' in row ? row.dob : row.born
+    const priorDob = 'dob' in before ? before.dob : before.born
+    for (const key of ['sireId', 'damId'] as const) {
+      if (!row[key] || (row[key] === before[key] && dob === priorDob)) continue
+      const parent = herd.rabbits.find((r) => r.id === row[key])
+      if (parent && isoDate(parent.dob) && isoDate(dob) && parent.dob >= dob)
+        return 'A parent must be born before its offspring.'
+    }
+  }
+  if ('born' in row && 'born' in before) {
+    if (creating && !row.bred && !row.born) return 'Enter a breeding or birth date.'
+    if (
+      row.born &&
+      row.bred &&
+      row.bred > row.born &&
+      (row.bred !== before.bred || row.born !== before.born)
+    )
+      return 'Breeding must precede birth.'
+    if (
+      row.weaned &&
+      row.born &&
+      row.weaned < row.born &&
+      (row.weaned !== before.weaned || row.born !== before.born)
+    )
+      return 'Weaning cannot precede birth.'
+  }
+  return ''
+}
+
+export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
+  const [before] = useState<Row>(() => herd[kind].find((r) => r.id === id) ?? blank(herd, kind))
+  const [row, setRow] = useState<Row>(before)
+  const [error, setError] = useState('')
+  const [sires, dams] = useMemo(() => {
+    const blocked = kind === 'rabbits' ? descendants(herd.rabbits, before.id) : new Set<string>()
+    // Allow an existing anomalous link to survive unrelated edits.
+    return [
+      herd.rabbits.filter(
+        (r) =>
+          ('sireId' in before && r.id === before.sireId) ||
+          (!blocked.has(r.id) && r.sex !== 'female'),
+      ),
+      herd.rabbits.filter(
+        (r) =>
+          ('damId' in before && r.id === before.damId) || (!blocked.has(r.id) && r.sex !== 'male'),
+      ),
+    ] as const
+  }, [herd.rabbits, kind, before])
+
+  const patch = (values: Partial<Row>) => {
+    setRow({ ...row, ...values } as Row)
+    setError('')
+  }
+  const field = <T extends Row>(
+    entry: T,
+    key: keyof T & string,
+    label: string,
+    type = 'text',
+    wide = false,
+  ) => (
+    <Field label={label} wide={wide}>
+      <input
+        className={input}
+        type={type === 'date' && entry[key] && !isoDate(String(entry[key])) ? 'text' : type}
+        value={String(entry[key])}
+        min={type === 'number' ? 0 : undefined}
+        step={type === 'number' && !key.startsWith('number') ? 'any' : undefined}
+        onChange={(e) => patch({ [key]: e.target.value })}
+      />
+    </Field>
+  )
+  const save = (event: FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    const problem = validate(row, before, herd, !id)
+    if (problem) return setError(problem)
+    const items = herd[kind]
+    onSave({ ...herd, [kind]: id ? items.map((r) => (r.id === id ? row : r)) : [...items, row] })
+  }
+  const title = { rabbits: 'rabbit', litters: 'litter', wool: 'wool record' }[kind]
+  return (
+    <form onSubmit={save}>
+      <h1 className="mb-7 text-xl font-semibold tracking-tight">
+        {id ? 'Edit' : 'New'} {title}
+      </h1>
+      <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-4" disabled={busy}>
+        {'sex' in row && 'sex' in before && (
+          <>
+            {field(row, 'name', 'Name', 'text', true)}
+            {field(row, 'tattoo', 'Tattoo')}
+            <Field label="Sex">
+              <select
+                className={input}
+                value={row.sex}
+                onChange={(e) => patch({ sex: e.target.value as Animal['sex'] })}
+              >
+                <option value="">Unknown</option>
+                <option value="male">Buck</option>
+                <option value="female">Doe</option>
+              </select>
+            </Field>
+            {field(row, 'breed', 'Breed', 'text', true)}
+            {field(row, 'color', 'Color')}
+            {field(row, 'dob', 'Date of birth', 'date')}
+          </>
+        )}
+        {'sireId' in row && (
+          <>
+            <Picker
+              label="Sire"
+              value={row.sireId}
+              rabbits={sires}
+              fallback={'sireName' in row ? row.sireName : ''}
+              onChange={(sireId) => patch('sex' in row ? { sireId, sireName: '' } : { sireId })}
+            />
+            <Picker
+              label="Dam"
+              value={row.damId}
+              rabbits={dams}
+              fallback={'damName' in row ? row.damName : ''}
+              onChange={(damId) => patch('sex' in row ? { damId, damName: '' } : { damId })}
+            />
+          </>
+        )}
+        {'sex' in row && 'sex' in before && (
+          <>
+            {field(row, 'breeder', 'Breeder', 'text', true)}
+            {field(row, 'weight', 'Weight (g)', 'number')}
+            {field(row, 'registration', 'Registration')}
+            <details className="col-span-full">
+              <summary className="cursor-pointer text-sm text-neutral-600 hover:text-black">
+                More details
+              </summary>
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {field(row, 'callName', 'Call name', 'text', true)}
+                {field(row, 'owner', 'Owner', 'text', true)}
+                {field(row, 'address', 'Address', 'text', true)}
+                {field(row, 'sold', 'Date sold', 'date')}
+                {field(row, 'died', 'Date of death', 'date')}
+                {field(row, 'gwAw', 'GW/AW', 'text', true)}
+                <fieldset className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <legend className="mb-3 text-sm font-medium">IAGARB points</legend>
+                  {(
+                    [
+                      ['w', 'Weight'],
+                      ['b', 'Body type'],
+                      ['d', 'Wool density'],
+                      ['e', 'Evenness'],
+                      ['t', 'Texture'],
+                      ['f', 'Furnishings'],
+                      ['c', 'Condition'],
+                      ['total', 'Total'],
+                    ] as const
+                  ).map(([key, name]) => (
+                    <Field key={key} label={name}>
+                      <input
+                        className={input}
+                        inputMode="decimal"
+                        value={row.points[key]}
+                        onChange={(e) =>
+                          patch({ points: { ...row.points, [key]: e.target.value } })
+                        }
+                      />
+                    </Field>
+                  ))}
+                </fieldset>
+              </div>
+            </details>
+            <label className="col-span-full flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-neutral-900"
+                checked={archived(row)}
+                onChange={(e) =>
+                  patch({
+                    area:
+                      e.target.checked === archived(before)
+                        ? before.area
+                        : e.target.checked
+                          ? 'Arch._I:Arch._I'
+                          : 'Active_I:Active',
+                  })
+                }
+              />
+              Archived
+            </label>
+          </>
+        )}
+        {'born' in row && (
+          <>
+            {field(row, 'bred', 'Date bred', 'date', true)}
+            {field(row, 'born', 'Date born', 'date', true)}
+            {field(row, 'numberBorn', 'Born', 'number')}
+            {field(row, 'numberWeaned', 'Weaned', 'number')}
+            {field(row, 'weaned', 'Date weaned', 'date', true)}
+          </>
+        )}
+        {'rabbitId' in row && (
+          <>
+            <Picker
+              label="Rabbit"
+              value={row.rabbitId}
+              rabbits={herd.rabbits}
+              required={!id}
+              onChange={(rabbitId) => patch({ rabbitId })}
+            />
+            {field(row, 'date', 'Shearing date', 'date', true)}
+            {field(row, 'prime', 'Prime (g)', 'number')}
+            {field(row, 'grade2', 'Grade 2 (g)', 'number')}
+            {field(row, 'combings', 'Combings (g)', 'number')}
+            {field(row, 'bodyWeight', 'Body weight (g)', 'number')}
+          </>
+        )}
+        <div className="col-span-full">
+          <Field label="Notes">
+            <textarea
+              className={control + ' min-h-20 py-2'}
+              rows={3}
+              value={row.notes}
+              onChange={(e) => patch({ notes: e.target.value })}
+            />
+          </Field>
+        </div>
+      </fieldset>
+      {error && (
+        <p className="mt-4 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-3 text-sm font-medium">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+          className="rounded-full px-4 py-2 hover:bg-neutral-100"
+        >
+          Cancel
+        </button>
+        <button
+          disabled={busy}
+          className="h-10 rounded-full bg-neutral-900 px-6 text-white hover:bg-neutral-700 disabled:opacity-50"
+        >
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
+  )
+}

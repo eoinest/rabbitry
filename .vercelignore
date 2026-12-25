@@ -1,0 +1,15 @@
+.env
+.env.*
+**/.env
+**/.env.*
+**/node_modules/**
+**/dist/**
+**/*.xml
+**/*.XML
+**/*.accdb
+**/*.csv
+**/*.sqlite*
+**/*.jsonl
+**/coverage/**
+**/test-results/**
+**/playwright-report/**

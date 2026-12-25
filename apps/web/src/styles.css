@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+html {
+  @apply bg-white text-neutral-900 antialiased;
+  font-feature-settings: 'tnum', 'cv11';
+}
+::selection {
+  @apply bg-neutral-900 text-white;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+:focus-visible {
+  outline: 2px solid #888;
+  outline-offset: 3px;
+}
+@layer components {
+  .btn {
+    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-neutral-900 px-5 text-sm font-medium text-white transition hover:bg-neutral-700 active:scale-[.98];
+  }
+  .soft {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-3 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-black;
+  }
+  .link {
+    @apply text-sm font-medium text-neutral-600 underline decoration-neutral-300 underline-offset-4 hover:text-black;
+  }
+  .caption {
+    @apply text-xs font-medium tracking-wide text-neutral-500;
+  }
+  .action {
+    @apply flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-neutral-100;
+  }
+}
+dialog {
+  margin: auto;
+  padding: 24px;
+  max-width: min(92vw, 440px);
+  width: 100%;
+  border-radius: 18px;
+  max-height: 85dvh;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.22);
+}
+@media (max-width: 540px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

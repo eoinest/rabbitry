@@ -1,0 +1,28 @@
+{
+  "name": "rabbitry",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/ensure-template.mjs && pnpm --parallel --filter @rabbitry/web --filter @rabbitry/server dev",
+    "build": "node scripts/ensure-template.mjs && pnpm db:generate && pnpm typecheck && pnpm --filter @rabbitry/web build",
+    "start": "pnpm --filter @rabbitry/server start",
+    "db:generate": "pnpm --filter @rabbitry/db generate",
+    "db:migrate": "pnpm --filter @rabbitry/db migrate",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "check": "pnpm lint && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "@types/node": "^24",
+    "oxfmt": "latest",
+    "oxlint": "latest",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

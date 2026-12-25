@@ -1,0 +1,28 @@
+{
+  "name": "@rabbitry/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "build": "vite build",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pedigree/iagarb": "workspace:*",
+    "@rabbitry/core": "workspace:*",
+    "idb-keyval": "^6.2.2",
+    "lucide-react": "latest",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "latest",
+    "tailwindcss": "^4",
+    "vite": "^8",
+    "vitest": "latest"
+  }
+}

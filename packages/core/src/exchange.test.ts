@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { expect, it } from 'vitest'
+import { parseKinTrackCsv } from '@pedigree/iagarb'
+import { exportCsv, exportXml, importCsv, importXml } from './exchange'
+
+const xml = `<ExportedData>
+  <Animals>
+    <Record><CID>8</CID><Name>Willow&amp;apos;s Clover</Name><Ear_Num>007</Ear_Num>
+      <Storage_Area>Active_II:Other</Storage_Area><Sex>Doe</Sex><DOB>0100-01-01</DOB>
+      <SireKey>9</SireKey><Custom><Info>preserved</Info></Custom>
+      <XMLData>&lt;History&gt;T1&lt;/History&gt;</XMLData>
+    </Record>
+    <Record><CID>9</CID><Ear_Num>J5</Ear_Num><Sex>Buck</Sex><Storage_Area>Arch._I:Pedigrees</Storage_Area></Record>
+  </Animals>
+  <Contacts><Record><Categories><Cats><Cat>Test</Cat></Cats></Categories></Record></Contacts>
+  <Journal><Record><ID>23</ID><TEXTENTRY>Test</TEXTENTRY></Record></Journal>
+  <Litters><Record><ID>3</ID><DAMIDKEY>8</DAMIDKEY><DATEBRED>0100-01-01</DATEBRED><NUMBERBORN>0</NUMBERBORN></Record></Litters>
+  <Wool>
+    <Record><WID>2</WID><CID>-8</CID><PRIME>47</PRIME><XMLDATA>&lt;Extra/&gt;</XMLDATA></Record>
+    <Record><WID>3</WID><CID>0</CID></Record>
+  </Wool>
+</ExportedData>`
+
+it('retains unknown and nested source data across edits', () => {
+  const herd = importXml(xml)
+  expect(herd.rabbits).toHaveLength(2)
+  expect(herd.rabbits[0]).toMatchObject({
+    name: "Willow's Clover",
+    sireId: '9',
+    dob: '',
+    tattoo: '007',
+  })
+  herd.rabbits[0]!.name = 'A & B <C>'
+  const updated = exportXml(herd)
+  for (const fragment of [
+    '<Custom><Info>preserved',
+    '<Cat>Test',
+    '<TEXTENTRY>Test',
+    '&lt;History&gt;',
+    '<CID>-8</CID>',
+    '<CID>0</CID>',
+    '<NUMBERBORN>0</NUMBERBORN>',
+    'Active_II:Other',
+    '<DOB>0100-01-01</DOB>',
+  ]) {
+    expect(updated).toContain(fragment)
+  }
+  expect(importXml(updated)).toEqual({ ...herd, originalXml: updated })
+})
+
+it('rejects bad XML and ambiguous keys before a save', () => {
+  for (const text of [
+    '<a>',
+    '<ExportedData/>',
+    '<!DOCTYPE x>' + xml,
+    xml.replace('<CID>9', '<CID>8'),
+  ]) {
+    expect(() => importXml(text)).toThrow()
+  }
+})
+
+it('returns the original XML without rewriting untouched files', () => {
+  const herd = importXml(xml)
+  expect(exportXml(herd)).toBe(xml)
+  expect(herd.wool.map((row) => row.rabbitId)).toEqual(['-8', '0'])
+  expect(herd.litters[0]).toMatchObject({ numberBorn: '0', bred: '' })
+})
+
+it('exports additions and removals by ID without merging repeated names', () => {
+  const herd = importXml(xml)
+  herd.rabbits.push({ ...herd.rabbits[0]!, id: '11', dob: '2024-12-09' })
+  herd.litters[0]!.numberWeaned = '3'
+  herd.wool.shift()
+  herd.wool[0]!.rabbitId = '11'
+  const updated = exportXml(herd)
+  expect(importXml(updated)).toEqual({ ...herd, originalXml: updated })
+})
+
+it('exports Kintraks CSV for both apps and keeps unnamed animals', () => {
+  const herd = importXml(xml)
+  herd.rabbits[0]!.name = 'A, "B"'
+  herd.rabbits[0]!.notes = 'Some\nnotes'
+  const exported = exportCsv(herd)
+  expect(parseKinTrackCsv(exported)).toHaveLength(2)
+  expect(importCsv(exported).rabbits).toEqual(herd.rabbits)
+  expect(importCsv('Id,Name,Registration\n1,,013').rabbits[0]).toMatchObject({
+    name: '',
+    tattoo: '013',
+  })
+})
+
+it('escapes formulas in spreadsheet output', () => {
+  const herd = importXml(xml)
+  herd.rabbits[0]!.notes = ' =1+1'
+  herd.rabbits[0]!.name = "'-Clover"
+  const csv = exportCsv(herd)
+  expect(csv).toContain("' =1+1")
+  expect(importCsv(csv).rabbits[0]).toMatchObject({ name: "'-Clover", notes: '=1+1' })
+})
+
+// Optional local test for larger exports. Keep all personal data outside the repository.
+it.skipIf(!process.env.RABBITRY_XML)(
+  'round trips a private XML fixture',
+  async () => {
+    const { readFileSync } = await import('node:fs')
+    const content = readFileSync(process.env.RABBITRY_XML!, 'utf8')
+    const herd = importXml(content)
+    const { rabbits, litters, wool } = herd
+    console.log({
+      rabbits: rabbits.length,
+      litters: litters.length,
+      wool: wool.length,
+      unnamed: rabbits.filter((r) => !r.name).length,
+    })
+    expect(exportXml(herd) === content).toBe(true)
+    rabbits[0]!.notes = 'Private fixture edit'
+    const edited = exportXml(herd)
+    const updated = importXml(edited)
+    const parse = (xml: string) => new DOMParser().parseFromString(xml, 'application/xml')
+    const original = parse(content)
+    const changed = parse(edited)
+    for (const name of ['Contacts', 'Journal', 'Litters', 'Wool']) {
+      const before = original.querySelector(name)
+      const after = changed.querySelector(name)
+      expect(before ? before.isEqualNode(after) : !after).toBe(true)
+    }
+    expect(
+      JSON.stringify({ ...updated, originalXml: null }) ===
+        JSON.stringify({ ...herd, originalXml: null }),
+    ).toBe(true)
+    expect(importCsv(exportCsv(herd)).rabbits.length).toBe(rabbits.length)
+  },
+  30000,
+)

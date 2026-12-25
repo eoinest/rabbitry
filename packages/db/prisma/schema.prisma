@@ -1,0 +1,26 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// The owner is the immutable Google subject, never an email or a client-supplied ID.
+model Herd {
+  ownerId   String   @id
+  version   Int      @default(1)
+  data      Json
+  updatedAt DateTime @updatedAt
+}
+
+model Session {
+  tokenHash String   @id
+  ownerId   String
+  name      String
+  email     String
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
