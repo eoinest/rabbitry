@@ -5,6 +5,7 @@ const base = '/'
 
 test('select a breed or enter a custom name', async ({ page }) => {
   await page.goto(base)
+  await expect(page.getByRole('button', { name: 'Import file' })).toBeEnabled()
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Iris')
   const select = page.getByRole('combobox', { name: 'Breed', exact: true })

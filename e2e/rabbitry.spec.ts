@@ -6,6 +6,7 @@ async function expectEmptyHerd(page: Page) {
   const main = page.getByRole('main')
   await expect(main.getByRole('link', { name: 'Add rabbit' })).toBeVisible()
   await expect(main.getByRole('button')).toHaveText(['Import file'])
+  await expect(main.getByRole('button', { name: 'Import file' })).toBeEnabled()
   await expect(main.getByRole('heading')).toHaveCount(0)
 }
 
@@ -52,6 +53,7 @@ test('import a herd, download a pedigree PDF and reload the saved records', asyn
 })
 test('local record persists and can be deleted', async ({ page }) => {
   await page.goto(base)
+  await expect(page.getByRole('button', { name: 'Import file' })).toBeEnabled()
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Meadow')
   await expect(page.getByRole('link', { name: 'Free and open source' })).toHaveCount(0)
@@ -98,7 +100,7 @@ for (const account of [true, false]) {
   }) => {
     test.skip(account && !!process.env.RABBITRY_URL, 'Uses the isolated test login')
     await page.goto(account ? '/api/login' : '/')
-    if (account) await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Import file' })).toBeEnabled()
     await page.getByText('Add rabbit').click()
     await page.getByLabel('Name', { exact: true }).fill('Cloud')
     await page.getByText('Save', { exact: true }).click()
@@ -120,6 +122,7 @@ for (const account of [true, false]) {
     await expect(page.getByRole('alert')).toContainText('changed in another tab')
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue('New name')
     await page.reload()
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Updated elsewhere')
   })
 }
