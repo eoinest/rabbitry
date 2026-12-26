@@ -1,19 +1,20 @@
 import { expect, test, type Page } from '@playwright/test'
 import { importTestHerd } from './importTestHerd'
-const base = process.env.RABBITRY_URL || 'http://localhost:5173'
+const base = '/'
 
 async function expectEmptyHerd(page: Page) {
   const main = page.getByRole('main')
-  await expect(main.getByRole('button')).toHaveText(['Add rabbit', 'Import file'])
+  await expect(main.getByRole('link', { name: 'Add rabbit' })).toBeVisible()
+  await expect(main.getByRole('button')).toHaveText(['Import file'])
   await expect(main.getByRole('heading')).toHaveCount(0)
 }
 
 test('welcome screens omit the demo and only link to the source when signed out', async ({
   page,
 }) => {
-  const user = { name: 'Sample', email: 'sample@example.org' }
-  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user: null } }))
-  await page.goto(base)
+  test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
+  const response = await page.goto(base)
+  expect(await response?.text()).toContain('Add rabbit')
   await expect(page.getByRole('link', { name: /Sign in/ })).toBeVisible()
   const source = page.getByRole('link', { name: 'Free and open source' })
   await expect(source).toBeVisible()
@@ -22,13 +23,8 @@ test('welcome screens omit the demo and only link to the source when signed out'
   const sample = page.getByRole('button', { name: 'Try a sample herd' })
   await expect(sample).toHaveCount(0)
 
-  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user } }))
-  await page.route('**/api/herd', (r) =>
-    r.fulfill({ json: { version: 0, data: null, email: user.email } }),
-  )
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  await expect(page.getByRole('img', { name: user.name })).toHaveText('S')
+  await page.getByRole('link', { name: /Sign in/ }).click()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled()
   await expect(source).toHaveCount(0)
   await expect(sample).toHaveCount(0)
   await expectEmptyHerd(page)
@@ -37,8 +33,8 @@ test('welcome screens omit the demo and only link to the source when signed out'
 test('import a herd, download a pedigree PDF and reload the saved records', async ({ page }) => {
   await page.goto(base)
   await importTestHerd(page)
-  await page.getByRole('button', { name: /Poppy/ }).click()
-  await expect(page.getByRole('button', { name: 'Maple' })).toBeVisible()
+  await page.getByRole('link', { name: /Poppy/ }).click()
+  await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
   await page.getByText('Pedigree', { exact: true }).click()
   await expect(page.locator('input[value="Maple"]').first()).toBeVisible()
   const download = page.waitForEvent('download')
@@ -50,7 +46,9 @@ test('import a herd, download a pedigree PDF and reload the saved records', asyn
   for await (const chunk of stream) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString('ascii', 0, 5)).toBe('%PDF-')
   await page.reload()
-  await expect(page.getByRole('button', { name: /Poppy/ })).toBeVisible()
+  await expect(page.getByLabel('Name', { exact: true }).first()).toHaveValue('Poppy')
+  await page.getByRole('link', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
 })
 test('local record persists and can be deleted', async ({ page }) => {
   await page.goto(base)
@@ -62,7 +60,7 @@ test('local record persists and can be deleted', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
   await expect(page.getByText('Saved in this browser only')).toHaveCount(0)
   await page.reload()
-  await page.getByRole('button', { name: /Meadow/ }).click()
+  await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
   await page.getByText('Edit', { exact: true }).click()
   await page.getByRole('button', { name: 'Delete rabbit' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete rabbit' }).click()
@@ -83,7 +81,7 @@ test('import, review, search, and re-export Rabbit Register XML', async ({ page 
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Review', exact: true }).click()
   await page.getByLabel('Search records').fill('XR4')
-  await page.getByRole('button', { name: /Ruby/ }).click()
+  await page.getByRole('link', { name: /Ruby/ }).click()
   await expect(page.getByText('Circular ancestry')).toBeVisible()
   await page.getByRole('button', { name: 'Import or export' }).click()
   const download = page.waitForEvent('download')
@@ -94,28 +92,34 @@ test('import, review, search, and re-export Rabbit Register XML', async ({ page 
   expect(Buffer.concat(chunks).toString()).toEqual(xml)
 })
 
-test('account changes never overwrite a newer herd', async ({ page }) => {
-  const user = { name: 'Sample', email: 'sample@example.org' }
-  const record = { version: 0, data: null as unknown, email: user.email }
-  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user } }))
-  await page.route('**/api/herd', (r) => {
-    if (r.request().method() === 'GET') return r.fulfill({ json: record })
-    const { data, version, email } = r.request().postDataJSON()
-    if (version !== record.version || email !== record.email) return r.fulfill({ status: 409 })
-    record.data = data
-    return r.fulfill({ json: { version: ++record.version } })
+for (const account of [true, false]) {
+  test(`${account ? 'Account' : 'Local'} edits keep the draft when another tab saves first`, async ({
+    page,
+  }) => {
+    test.skip(account && !!process.env.RABBITRY_URL, 'Uses the isolated test login')
+    await page.goto(account ? '/api/login' : '/')
+    if (account) await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+    await page.getByText('Add rabbit').click()
+    await page.getByLabel('Name', { exact: true }).fill('Cloud')
+    await page.getByText('Save', { exact: true }).click()
+    await page.getByRole('heading', { name: 'Cloud' }).waitFor()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Cloud' })).toBeVisible()
+    if (account) await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+    await page.getByText('Edit', { exact: true }).click()
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Cloud')
+    const other = await page.context().newPage()
+    await other.goto(page.url())
+    await expect(other.getByRole('button', { name: 'Save' })).toBeEnabled()
+    await other.getByLabel('Name', { exact: true }).fill('Updated elsewhere')
+    await other.getByRole('button', { name: 'Save' }).click()
+    await expect(other.getByRole('heading', { name: 'Updated elsewhere' })).toBeVisible()
+    await other.close()
+    await page.getByLabel('Name', { exact: true }).fill('New name')
+    await page.getByText('Save', { exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('changed in another tab')
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('New name')
+    await page.reload()
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Updated elsewhere')
   })
-  await page.goto(base)
-  await page.getByText('Add rabbit').click()
-  await page.getByLabel('Name', { exact: true }).fill('Cloud')
-  await page.getByText('Save', { exact: true }).click()
-  await page.getByRole('heading', { name: 'Cloud' }).waitFor()
-  await page.reload()
-  await page.getByRole('button', { name: /Cloud/ }).click()
-  await page.getByText('Edit', { exact: true }).click()
-  record.version++
-  await page.getByLabel('Name', { exact: true }).fill('New name')
-  await page.getByText('Save', { exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('changed in another tab')
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('New name')
-})
+}

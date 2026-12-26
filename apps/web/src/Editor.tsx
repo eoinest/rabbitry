@@ -1,3 +1,4 @@
+import { useMediaQuery } from './useMediaQuery'
 import { DeleteRabbit } from './DeleteRabbit'
 import { BreedPicker } from './BreedPicker'
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
@@ -19,11 +20,13 @@ type Props = {
   onSave: (next: Herd) => void
   onCancel: () => void
   busy: boolean
+  saveError: string
+  warnings: string[]
 }
 
 const control =
   'w-full min-w-0 rounded-md bg-neutral-50 px-3 text-base sm:text-sm outline-none focus:ring-2 focus:ring-neutral-700 placeholder:text-neutral-400'
-const input = control + ' h-10'
+const input = control + ' h-11 sm:h-10'
 
 function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
@@ -207,7 +210,8 @@ export function validate(row: Row, before: Row, herd: Herd, creating: boolean) {
   return ''
 }
 
-export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
+export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warnings }: Props) {
+  const mobile = useMediaQuery('(width < 40rem)')
   const [before] = useState<Row>(() => herd[kind].find((r) => r.id === id) ?? blank(herd, kind))
   const [row, setRow] = useState<Row>(before)
   const [error, setError] = useState('')
@@ -243,6 +247,9 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
         className={input}
         type={type === 'date' && entry[key] && !isoDate(String(entry[key])) ? 'text' : type}
         value={String(entry[key])}
+        inputMode={
+          type === 'number' ? (key.startsWith('number') ? 'numeric' : 'decimal') : undefined
+        }
         min={type === 'number' ? 0 : undefined}
         step={type === 'number' && !key.startsWith('number') ? 'any' : undefined}
         onChange={(e) => patch({ [key]: e.target.value })}
@@ -258,12 +265,54 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
     onSave({ ...herd, [kind]: id ? items.map((r) => (r.id === id ? row : r)) : [...items, row] })
   }
   const title = { rabbits: 'rabbit', litters: 'litter', wool: 'wool record' }[kind]
+  const heading = (
+    <h1 className="text-center text-base font-semibold tracking-tight sm:text-left sm:text-xl">
+      {id ? 'Edit' : 'New'} {title}
+    </h1>
+  )
+  const cancel = (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={onCancel}
+      className="-ml-3 h-11 rounded-full px-3 text-sm font-medium hover:bg-neutral-100 sm:ml-0 sm:h-10 sm:px-4"
+    >
+      Cancel
+    </button>
+  )
+  const submit = (
+    <button disabled={busy} className="btn px-4 sm:px-6">
+      Save
+    </button>
+  )
+  const alert = (error || saveError) && (
+    <p className="mt-2 text-sm text-red-700" role="alert">
+      {error || saveError}
+    </p>
+  )
   return (
     <form onSubmit={save}>
-      <h1 className="mb-7 text-xl font-semibold tracking-tight">
-        {id ? 'Edit' : 'New'} {title}
-      </h1>
-      <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-4" disabled={busy}>
+      {mobile ? (
+        <div className="sticky top-0 z-10 -mx-4 mb-5 border-b border-neutral-100 bg-white px-4 py-2">
+          <div className="flex items-center justify-between gap-1">
+            {cancel}
+            {heading}
+            {submit}
+          </div>
+          {alert}
+        </div>
+      ) : (
+        <div className="mb-7">{heading}</div>
+      )}
+      {warnings.map((message) => (
+        <p key={message} className="mb-2 text-sm text-amber-800">
+          {message}
+        </p>
+      ))}
+      <fieldset
+        className="record-fields grid w-full min-w-0 grid-cols-2 gap-4 sm:grid-cols-4"
+        disabled={busy}
+      >
         {'sex' in row && 'sex' in before && (
           <>
             {field(row, 'name', 'Name', 'text', true)}
@@ -308,7 +357,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
             {field(row, 'weight', 'Weight (g)', 'number')}
             {field(row, 'registration', 'Registration')}
             <details className="col-span-full">
-              <summary className="cursor-pointer text-sm text-neutral-600 hover:text-black">
+              <summary className="cursor-pointer text-sm max-sm:py-3 text-neutral-600 hover:text-black">
                 More details
               </summary>
               <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -397,12 +446,8 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
           </Field>
         </div>
       </fieldset>
-      {error && (
-        <p className="mt-4 text-sm text-red-700" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="mt-6 flex justify-end gap-3 text-sm font-medium">
+      {!mobile && alert}
+      <div className="mt-6 flex justify-end gap-3">
         {id && 'sex' in before && (
           <DeleteRabbit
             herd={herd}
@@ -412,20 +457,8 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy }: Props) {
             onError={setError}
           />
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-          className="rounded-full px-4 py-2 hover:bg-neutral-100"
-        >
-          Cancel
-        </button>
-        <button
-          disabled={busy}
-          className="h-10 rounded-full bg-neutral-900 px-6 text-white hover:bg-neutral-700 disabled:opacity-50"
-        >
-          {busy ? 'Saving…' : 'Save'}
-        </button>
+        {!mobile && cancel}
+        {!mobile && submit}
       </div>
     </form>
   )

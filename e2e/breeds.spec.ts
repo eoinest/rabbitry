@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { importTestHerd } from './importTestHerd'
 
-const base = process.env.RABBITRY_URL || 'http://localhost:5173'
+const base = '/'
 
 test('select a breed or enter a custom name', async ({ page }) => {
   await page.goto(base)
@@ -35,7 +35,7 @@ test('select a breed or enter a custom name', async ({ page }) => {
 test('keep the full imported breed label on unrelated edits', async ({ page }) => {
   await page.goto(base)
   await importTestHerd(page)
-  await page.getByRole('button', { name: /Poppy/ }).click()
+  await page.getByRole('link', { name: /Poppy/ }).click()
   await page.getByText('Edit', { exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Breed', exact: true })).toHaveValue('German')
   await page.getByLabel('Name', { exact: true }).fill('Poppy II')

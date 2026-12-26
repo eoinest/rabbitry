@@ -8,7 +8,7 @@ Run `pnpm dev:seed` and open [the seeded app](http://127.0.0.1:5174/). The first
 
 - Edits persist in IndexedDB across reloads and server restarts. Each browser and origin has its own copy. Use the same hostname each time.
 - To start over, open [the reset link](http://127.0.0.1:5174/?reset) and confirm. Cancel keeps your changes. Reset only replaces this browser’s seeded herd.
-- This command runs Vite alone on loopback. It skips the account API, Google sign-in, Prisma and PostgreSQL. The production build excludes the seed module and fixture.
+- This command runs TanStack Start on loopback. It skips the account API, Google sign-in, Prisma and PostgreSQL. The production build excludes the seed module and fixture.
 
 ## Test on a phone over Tailscale
 
@@ -32,13 +32,13 @@ Keep [Vite’s host check](https://vite.dev/config/server-options.html#server-al
 
 ## Run the full app
 
-Run `pnpm db:generate` and then `pnpm dev`. Open [the regular app](http://localhost:5173/). Vite proxies API requests to the server on port 4100. Signed-out use requires no credentials. For account testing, follow the [server setup guide](../apps/server/setup.md) with a development database and development Google credentials.
+Run `pnpm db:generate` and then `pnpm dev`. Open [the regular app](http://localhost:5173/). TanStack Start serves the app and API on the same origin. Signed-out use requires no credentials. For account testing, follow the [server setup guide](../apps/server/setup.md) with a development database and development Google credentials.
 
 To load fictional records into a specific development account, check the account and origin first, then use **Import file** with the Fern Lane JSON above. An import replaces the selected herd. Back up any data you want to keep.
 
 ## Verify changes
 
-Run `pnpm check` for lint, unit tests, type checking and the production build. Install Chromium once with `pnpm exec playwright install chromium`. With the regular app running, run `pnpm exec playwright test`. To check the seeded workflow separately, start `pnpm dev:seed` and run
+Run `pnpm check` for lint, unit tests, type checking and the production build. Install Chromium once with `pnpm exec playwright install chromium`. Run `pnpm exec playwright test` to start an isolated app with test accounts. To check the seeded workflow separately, start `pnpm dev:seed` and run
 
 ```sh
 RABBITRY_SEED_URL=http://127.0.0.1:5174 pnpm exec playwright test e2e/seed.spec.ts

@@ -15,7 +15,7 @@ select {
   cursor: pointer;
 }
 button:disabled {
-  cursor: wait;
+  cursor: default;
   opacity: 0.5;
 }
 :focus-visible {
@@ -50,10 +50,74 @@ dialog {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.22);
 }
-@media (max-width: 540px) {
+@media (width < 40rem), (pointer: coarse) {
+  html {
+    scroll-padding-block: 5rem;
+  }
+
   input,
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+
+@media (width < 23rem) {
+  .record-fields label:has(input[type='date']),
+  .record-fields label:has(+ label > input[type='date']) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (width < 40rem) {
+  .record-fields input[type='date'] {
+    padding-inline: 8px;
+  }
+  .with-tabs {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+  .record-tabs {
+    @apply fixed inset-x-0 bottom-0 z-10 border-t border-neutral-200 bg-white;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .record-tabs a {
+    @apply flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs;
+  }
+  .soft,
+  .btn,
+  .action,
+  .link {
+    min-height: 44px;
+  }
+  .soft,
+  .btn {
+    @apply whitespace-nowrap;
+  }
+  dialog {
+    margin: auto 0 0;
+    max-width: none;
+    border-radius: 18px 18px 0 0;
+    padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (width < 64rem) {
+  .pedigree-sheet {
+    summary.flex::-webkit-details-marker {
+      display: none;
+    }
+    input,
+    textarea {
+      @apply min-h-11 bg-neutral-50 text-base placeholder:text-neutral-400;
+    }
+    label > span:first-child {
+      @apply text-neutral-600;
+    }
+    table {
+      table-layout: fixed;
+      border-spacing: 3px;
+      border-collapse: separate;
+    }
   }
 }

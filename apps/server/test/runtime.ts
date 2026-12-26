@@ -1,0 +1,46 @@
+// Only loaded by the isolated Playwright dev server. Each login creates its own test owner.
+import { randomUUID } from 'node:crypto'
+import type { Identity, store } from '@rabbitry/db'
+import { createApp } from '../src/app'
+
+const sessions = new Map<string, Identity>()
+const herds = new Map<string, NonNullable<Awaited<ReturnType<typeof store.read>>>>()
+const origin = 'http://127.0.0.1:5197'
+
+export function runtime() {
+  return createApp({
+    origin,
+    login: {
+      async begin(state) {
+        return { url: origin + '/api/callback?code=test&state=' + state, codeVerifier: 'proof' }
+      },
+      async finish() {
+        return {
+          ownerId: randomUUID(),
+          name: 'Sample',
+          email: 'sample@example.org',
+          picture: '/rabbit.svg?avatar=sample',
+        }
+      },
+    },
+    store: {
+      async signIn(key, user) {
+        sessions.set(key, user)
+      },
+      async session(key) {
+        return sessions.get(key) ?? null
+      },
+      async signOut(key) {
+        sessions.delete(key)
+      },
+      async read(owner) {
+        return herds.get(owner) ?? null
+      },
+      async save(owner, version, data) {
+        if ((herds.get(owner)?.version ?? 0) !== version) return false
+        herds.set(owner, { version: version + 1, data: JSON.parse(JSON.stringify(data)) })
+        return true
+      },
+    },
+  })
+}

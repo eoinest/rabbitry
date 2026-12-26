@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
-import { test, type TestContext } from 'node:test'
+import { test } from 'node:test'
 import type { Identity, store } from '@rabbitry/db'
 import { createApp } from './app'
 
@@ -23,7 +22,7 @@ const login = {
   },
 }
 
-async function start(t: TestContext, configured = true) {
+function start(configured = true) {
   const sessions = new Map<string, Identity>()
   let version = 0
   const mock: typeof store = {
@@ -47,29 +46,26 @@ async function start(t: TestContext, configured = true) {
       return true
     },
   }
-  const server = createApp({ origin, login: configured ? login : null, store: mock }).listen(
-    0,
-    '127.0.0.1',
-  )
-  t.after(() => {
-    server.close()
-  })
-  await once(server, 'listening')
-  const socket = server.address()
-  assert.ok(socket && typeof socket !== 'string')
-  return (path: string, init: RequestInit = {}) =>
-    fetch('http://127.0.0.1:' + socket.port + '/api/' + path, { redirect: 'manual', ...init })
+  const app = createApp({ origin, login: configured ? login : null, store: mock })
+  return {
+    api: (path: string, init: RequestInit = {}) =>
+      app.api(new Request(origin + '/api/' + path, init)),
+    initial: (cookie = '') => app.initial(new Request(origin, { headers: { cookie } })),
+  }
 }
 
-test('local mode never grants server access', async (t) => {
-  const api = await start(t, false)
+test('local mode never grants server access', async () => {
+  const { api, initial } = start(false)
+  assert.deepEqual((await initial()).snapshot, { version: 0, data })
   assert.deepEqual(await (await api('session')).json(), { configured: false, user: null })
   assert.equal((await api('herd')).status, 401)
   assert.equal((await api('login')).status, 503)
+  const headers = { origin, 'content-type': 'application/json' }
+  assert.equal((await api('herd', { method: 'PUT', headers, body: '{}' })).status, 401)
 })
 
-test('Google handshake, session ownership, conflict checks and logout', async (t) => {
-  const api = await start(t)
+test('Google handshake, session ownership, conflict checks and logout', async () => {
+  const { api, initial } = start()
   const begin = await api('login')
   const state = new URL(begin.headers.get('location')!).searchParams.get('state')
   const oauth = begin.headers.get('set-cookie')!.split(';')[0]
@@ -102,6 +98,17 @@ test('Google handshake, session ownership, conflict checks and logout', async (t
   })
   assert.equal((await put(payload, 'https://elsewhere.example')).status, 403)
   assert.equal((await put({ ...payload, data: {} })).status, 400)
+  assert.equal((await put({ ...payload, data: { ...data, wool: [{}] } })).status, 400)
+  assert.equal(
+    (
+      await api('herd', {
+        method: 'PUT',
+        headers: { ...headers, 'content-length': '10485761' },
+        body: '{}',
+      })
+    ).status,
+    413,
+  )
   assert.equal((await put({ ...payload, email: 'changed@example.com' })).status, 409)
   assert.deepEqual(await (await put(payload)).json(), { version: 1 })
   assert.equal((await put(payload)).status, 409)
@@ -109,6 +116,13 @@ test('Google handshake, session ownership, conflict checks and logout', async (t
     data,
     version: 1,
     email: user.email,
+  })
+  assert.deepEqual(await initial(cookie), {
+    session: {
+      configured: true,
+      user: { name: user.name, email: user.email, picture: user.picture },
+    },
+    snapshot: { version: 1, data },
   })
   assert.equal((await api('logout', { method: 'POST', headers })).status, 204)
   assert.equal((await api('herd', { headers })).status, 401)

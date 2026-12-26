@@ -1,52 +1,12 @@
 import { useRef, useState } from 'react'
 import { ArrowUpDown, Upload, Download } from 'lucide-react'
 import { importXml, importCsv, exportXml, exportCsv } from '@rabbitry/core/exchange'
-import { newAnimal, type Herd } from '@rabbitry/core/model'
+import { isHerd, type Herd } from '@rabbitry/core/model'
 import { review } from '@rabbitry/core/review'
 
 function backup(text: string): Herd {
   const { schema, data } = JSON.parse(text)
-  const fail = () => {
-    throw new Error('Invalid Rabbitry backup.')
-  }
-  if (schema !== 'rabbitry-1' || !data || typeof (data.originalXml ?? '') !== 'string') fail()
-  for (const [key, model] of Object.entries({
-    rabbits: newAnimal(''),
-    litters: {
-      id: '',
-      sireId: '',
-      damId: '',
-      born: '',
-      bred: '',
-      weaned: '',
-      numberBorn: '',
-      numberWeaned: '',
-      notes: '',
-    },
-    wool: {
-      id: '',
-      rabbitId: '',
-      date: '',
-      prime: '',
-      grade2: '',
-      combings: '',
-      bodyWeight: '',
-      notes: '',
-    },
-  })) {
-    const seen = new Set()
-    if (!Array.isArray(data[key])) fail()
-    for (const row of data[key]) {
-      if (!row?.id || seen.has(row.id)) fail()
-      seen.add(row.id)
-      for (const field of Object.keys(model)) {
-        if (field === 'points') {
-          for (const k of Object.keys(newAnimal('').points))
-            if (typeof row.points?.[k] !== 'string') fail()
-        } else if (typeof row[field] !== 'string') fail()
-      }
-    }
-  }
+  if (schema !== 'rabbitry-1' || !isHerd(data)) throw new Error('Invalid Rabbitry backup.')
   if (data.originalXml) importXml(data.originalXml)
   return data
 }
@@ -113,6 +73,7 @@ export function DataMenu({
       <button
         className="soft"
         aria-label={choose ? 'Import file' : 'Import or export'}
+        disabled={busy}
         onClick={open}
       >
         {choose ? (
@@ -212,7 +173,7 @@ export function DataMenu({
                   .catch((e) => setError(String(e)))
               }
             >
-              {busy ? 'Saving…' : choose ? 'Import' : 'Replace herd'}
+              {choose ? 'Import' : 'Replace herd'}
             </button>
           )}
         </div>

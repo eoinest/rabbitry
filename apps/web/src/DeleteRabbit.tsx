@@ -59,7 +59,7 @@ export function DeleteRabbit({
     <>
       <button
         type="button"
-        className="mr-auto text-sm font-medium text-red-700 hover:underline"
+        className="mr-auto max-sm:min-h-11 text-sm font-medium text-red-700 hover:underline"
         disabled={busy}
         onClick={() => dialog.current?.showModal()}
       >

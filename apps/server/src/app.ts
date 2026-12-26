@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
 import { parse, serialize } from 'cookie'
-import express, { type ErrorRequestHandler, type Request } from 'express'
+import { emptyHerd, isHerd } from '@rabbitry/core/model'
 import type { store as database, Identity } from '@rabbitry/db'
 import type { googleLogin } from './google.js'
 
@@ -9,113 +8,168 @@ interface Config {
   origin: string
   login: ReturnType<typeof googleLogin> | null
   store: typeof database
-  production?: boolean
 }
 
 const random = () => randomBytes(32).toString('base64url')
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 const lifetime = 60 * 60 * 24 * 14
+const limit = 10 * 1024 * 1024
+const tooLarge = Symbol('too large')
 
-export function createApp({ origin, login, store, production }: Config) {
-  const app = express()
-  app.disable('x-powered-by')
+async function readBody(req: Request) {
+  if (!req.body || !req.headers.get('content-type')?.startsWith('application/json')) return null
+  if (Number(req.headers.get('content-length')) > limit) return tooLarge
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > limit) {
+      await reader.cancel()
+      return tooLarge
+    }
+    chunks.push(value)
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+export function createApp({ origin, login, store }: Config) {
   const secure = origin.startsWith('https://')
   const prefix = secure ? '__Host-rabbitry-' : 'rabbitry-'
   const cookie = (key: string, value: string, maxAge: number) =>
     serialize(prefix + key, value, { httpOnly: true, sameSite: 'lax', path: '/', secure, maxAge })
-  const get = (req: Request, key: string) => parse(req.headers.cookie || '')[prefix + key]
+  const get = (req: Request, key: string) => parse(req.headers.get('cookie') || '')[prefix + key]
   async function identity(req: Request) {
     const token = get(req, 'session')
     return login && token ? store.session(digest(token)) : null
   }
+  const session = (user: Identity | null) => ({
+    configured: !!login,
+    user: user && { name: user.name, email: user.email, picture: user.picture },
+  })
 
-  app.use('/api', (req, res, next) => {
-    res.set('Cache-Control', 'no-store')
-    res.set('Referrer-Policy', 'no-referrer')
-    if (!['GET', 'HEAD'].includes(req.method) && req.get('origin') !== origin) {
-      res.status(403).json({ error: 'Unexpected origin.' })
-      return
-    }
-    next()
-  })
-  app.get('/api/session', async (req, res) => {
+  async function initial(req: Request) {
     const user = await identity(req)
-    res.json({
-      configured: !!login,
-      user: user && { name: user.name, email: user.email, picture: user.picture },
-    })
-  })
-  app.get('/api/login', async (_, res) => {
-    if (!login) return res.status(503).send('Google sign-in is unavailable.')
-    const state = random()
-    const { url, codeVerifier } = await login.begin(state)
-    res.setHeader('Set-Cookie', cookie('oauth', state + ':' + codeVerifier, 600))
-    res.redirect(url)
-  })
-  app.get('/api/callback', async (req, res) => {
-    const [state, verifier] = (get(req, 'oauth') || '').split(':')
-    res.append('Set-Cookie', cookie('oauth', '', 0))
-    const { code } = req.query
-    if (!login || !state || !verifier || req.query.state !== state || typeof code !== 'string') {
-      return res.status(400).send('Sign-in stopped. Return to Rabbitry and try again.')
+    const herd = user ? await store.read(user.ownerId) : null
+    const data = herd?.data ?? emptyHerd()
+    if (!isHerd(data)) throw new Error('Invalid saved herd')
+    return {
+      session: session(user),
+      snapshot: { version: herd?.version ?? 0, data },
     }
-    let user: Identity
-    try {
-      user = await login.finish(code, verifier)
-    } catch {
-      return res.status(401).send('Google sign-in failed. Return to Rabbitry and try again.')
-    }
-    const token = random()
-    await store.signIn(digest(token), user, new Date(Date.now() + lifetime * 1000))
-    res.append('Set-Cookie', cookie('session', token, lifetime))
-    res.redirect('/')
-  })
-  app.post('/api/logout', async (req, res) => {
+  }
+
+  async function save(req: Request, payload: unknown) {
+    if (req.headers.get('origin') !== origin) return { status: 403, error: 'Unexpected origin.' }
+    const user = await identity(req)
+    if (!user) return { status: 401, error: 'Your session expired. Sign in again.' }
+    const serialized = JSON.stringify(payload ?? null)
+    if (payload === tooLarge || !serialized || Buffer.byteLength(serialized) > limit)
+      return { status: 413, error: 'This file is too large for cloud storage.' }
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !('email' in payload) ||
+      !('version' in payload) ||
+      !('data' in payload) ||
+      !isHerd(payload.data) ||
+      typeof payload.version !== 'number' ||
+      !Number.isSafeInteger(payload.version) ||
+      payload.version < 0 ||
+      payload.version >= 2147483647
+    )
+      return { status: 400, error: 'Invalid herd or version.' }
+    const { email, version } = payload
+    if (
+      email !== user.email ||
+      !(await store.save(user.ownerId, version, JSON.parse(serialized).data))
+    )
+      return { status: 409, error: 'This herd changed in another tab. Reload before saving again.' }
+    return { status: 200, version: version + 1 }
+  }
+
+  async function logout(req: Request) {
+    if (req.headers.get('origin') !== origin) throw new Error('Unexpected origin.')
     const token = get(req, 'session')
     if (token && login) await store.signOut(digest(token))
-    res.append('Set-Cookie', cookie('session', '', 0))
-    res.status(204).end()
-  })
-  app.use('/api/herd', async (req, res, next) => {
-    const user = await identity(req)
-    if (!user) return res.status(401).json({ error: 'Sign in to access your herd.' })
-    res.locals.user = user
-    next()
-  })
-  app.get('/api/herd', async (_, res) => {
-    const user: Identity = res.locals.user
-    const herd = await store.read(user.ownerId)
-    res.json({ version: herd?.version ?? 0, data: herd?.data ?? null, email: user.email })
-  })
-  app.put('/api/herd', express.json({ limit: '10mb' }), async (req, res) => {
-    const user: Identity = res.locals.user
-    const { email, version, data } = req.body ?? {}
-    if (
-      !Number.isSafeInteger(version) ||
-      version < 0 ||
-      version >= 2147483647 ||
-      !Array.isArray(data?.rabbits) ||
-      !Array.isArray(data?.litters) ||
-      !Array.isArray(data?.wool)
-    ) {
-      return res.status(400).json({ error: 'Invalid herd or version.' })
-    }
-    if (email !== user.email || !(await store.save(user.ownerId, version, data))) {
-      return res.status(409).json({ error: 'Account or herd changed. Reload before saving.' })
-    }
-    res.json({ version: version + 1 })
-  })
-  app.use('/api', (_, res) => res.status(404).json({ error: 'Unknown endpoint.' }))
-  if (production) {
-    const web = fileURLToPath(new URL('../../web/dist/', import.meta.url))
-    app.use(express.static(web))
-    app.get('/{*path}', (_, res) => res.sendFile('index.html', { root: web }))
+    return cookie('session', '', 0)
   }
-  const errors: ErrorRequestHandler = (error, _req, res, _next) => {
-    if (error.status === 413) return res.status(413).json({ error: 'Herd exceeds 10 MB.' })
-    if (error.status === 400) return res.status(400).json({ error: 'Invalid request.' })
-    res.status(500).json({ error: 'Could not complete request. Try again later.' })
+
+  async function handle(req: Request, headers: Headers) {
+    const { pathname, searchParams } = new URL(req.url)
+    const method = req.method === 'HEAD' ? 'GET' : req.method
+    const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
+    const redirect = (location: string) => {
+      headers.set('Location', location)
+      return new Response(null, { status: 302, headers })
+    }
+    if (method !== 'GET' && req.headers.get('origin') !== origin)
+      return json({ error: 'Unexpected origin.' }, 403)
+
+    if (pathname === '/api/session' && method === 'GET') return json(session(await identity(req)))
+    if (pathname === '/api/login' && method === 'GET') {
+      if (!login) return new Response('Google sign-in is unavailable.', { status: 503, headers })
+      const state = random()
+      const { url, codeVerifier } = await login.begin(state)
+      headers.append('Set-Cookie', cookie('oauth', state + ':' + codeVerifier, 600))
+      return redirect(url)
+    }
+    if (pathname === '/api/callback' && method === 'GET') {
+      const [state, verifier] = (get(req, 'oauth') || '').split(':')
+      headers.append('Set-Cookie', cookie('oauth', '', 0))
+      const code = searchParams.get('code')
+      if (!login || !state || !verifier || searchParams.get('state') !== state || !code)
+        return new Response('Sign-in stopped. Return to Rabbitry and try again.', {
+          status: 400,
+          headers,
+        })
+      let user: Identity
+      try {
+        user = await login.finish(code, verifier)
+      } catch {
+        return new Response('Google sign-in failed. Return to Rabbitry and try again.', {
+          status: 401,
+          headers,
+        })
+      }
+      const token = random()
+      await store.signIn(digest(token), user, new Date(Date.now() + lifetime * 1000))
+      headers.append('Set-Cookie', cookie('session', token, lifetime))
+      return redirect('/')
+    }
+    if (pathname === '/api/logout' && method === 'POST') {
+      headers.append('Set-Cookie', await logout(req))
+      return new Response(null, { status: 204, headers })
+    }
+    if (pathname === '/api/herd' && method === 'GET') {
+      const user = await identity(req)
+      if (!user) return json({ error: 'Sign in to access your herd.' }, 401)
+      const herd = await store.read(user.ownerId)
+      return json({ version: herd?.version ?? 0, data: herd?.data ?? null, email: user.email })
+    }
+    if (pathname === '/api/herd' && method === 'PUT') {
+      const { status, ...result } = await save(req, await readBody(req))
+      return json(result, status)
+    }
+    return json({ error: 'Unknown endpoint.' }, 404)
   }
-  app.use(errors)
-  return app
+
+  async function api(req: Request) {
+    const headers = new Headers({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+    try {
+      return await handle(req, headers)
+    } catch {
+      return Response.json(
+        { error: 'Could not complete request. Try again later.' },
+        { status: 500, headers },
+      )
+    }
+  }
+  return { api, initial, save, logout }
 }

@@ -1,7 +1,26 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["**/routeTree.gen.ts"],
   "jsPlugins": ["@rabbitry/lints"],
   "rules": {
-    "rabbitry/no-greebling": "error"
+    "rabbitry/no-greebling": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["useEffect", "useLayoutEffect", "useInsertionEffect"],
+            "message": "Load records on the server, derive values during render, and handle actions in events."
+          }
+        ]
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "property": "useEffect" },
+      { "property": "useLayoutEffect" },
+      { "property": "useInsertionEffect" }
+    ]
   }
 }

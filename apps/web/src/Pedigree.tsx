@@ -1,3 +1,5 @@
+import { Link } from '@tanstack/react-router'
+import { recordParams } from './paths'
 import { ANCESTOR_SLOTS, buildPedigree, emptyAncestor, type Pedigree } from '@pedigree/iagarb'
 import type { Herd } from '@rabbitry/core/model'
 import { ArrowLeft, Download, Undo2 } from 'lucide-react'
@@ -5,7 +7,7 @@ import { useMemo, useState } from 'react'
 import { Sheet } from './components/Sheet'
 import { downloadPedigreePdf } from './lib/pdf'
 
-type Props = { herd: Herd; id: string; onBack: () => void }
+type Props = { herd: Herd; id: string }
 
 export function prepare(herd: Herd, id: string) {
   const normalize = (name: string) => name.trim().toLowerCase()
@@ -70,7 +72,7 @@ export function prepare(herd: Herd, id: string) {
   return { base, choices, cycle }
 }
 
-export function PedigreeView({ herd, id, onBack }: Props) {
+export function PedigreeView({ herd, id }: Props) {
   const prepared = useMemo(() => prepare(herd, id), [herd, id])
   const [draft, setDraft] = useState<Pedigree | null>(null)
   const [busy, setBusy] = useState(false)
@@ -93,15 +95,16 @@ export function PedigreeView({ herd, id, onBack }: Props) {
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-neutral-100 bg-white/95">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 md:px-6">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-1.5 rounded-full py-2 pr-2 text-sm text-neutral-600 hover:text-black"
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 sm:gap-3 px-4 md:px-6">
+          <Link
+            to="/rabbits/$id"
+            params={recordParams(id)}
+            search
+            className="flex items-center gap-1.5 min-h-11 rounded-full py-2 pr-2 text-sm text-neutral-600 hover:text-black"
           >
             <ArrowLeft size={16} /> Back
-          </button>
-          <h1 className="hidden text-base font-semibold tracking-tight sm:block">
+          </Link>
+          <h1 className="hidden text-base font-semibold tracking-tight lg:block">
             IAGARB pedigree
           </h1>
           <div className="ml-auto flex items-center gap-2">
@@ -114,7 +117,7 @@ export function PedigreeView({ herd, id, onBack }: Props) {
                   setDraft(null)
                   setError('')
                 }}
-                className="grid size-9 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-black"
+                className="grid size-11 sm:size-9 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-black"
               >
                 <Undo2 size={16} />
               </button>
@@ -123,18 +126,21 @@ export function PedigreeView({ herd, id, onBack }: Props) {
               type="button"
               disabled={busy || !value}
               onClick={download}
-              className="flex h-10 items-center gap-2 rounded-full bg-neutral-900 pr-5 pl-4 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
+              className="flex h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 sm:h-10 sm:pr-5 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
             >
               <Download size={16} />
-              {busy ? 'Preparing…' : 'Download PDF'}
+              Download PDF
             </button>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-10">
+      <main className="mx-auto max-w-6xl px-4 py-5 md:px-6 md:py-10">
         {prepared && value ? (
           <>
-            <div className="mb-8 space-y-1 px-2 text-sm text-neutral-500">
+            <h1 className="mb-2 text-2xl font-semibold tracking-tight lg:hidden">
+              IAGARB pedigree
+            </h1>
+            <div className="space-y-1 text-sm text-neutral-500 max-lg:border-b max-lg:border-neutral-200 max-lg:pb-5 lg:mb-8 lg:px-2">
               <p>Edits apply only to this PDF and disappear when you leave.</p>
               {prepared.cycle && (
                 <p className="text-amber-800">

@@ -1,11 +1,9 @@
 import { test, expect } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { importTestHerd } from './importTestHerd'
+
 test.use({ viewport: { width: 375, height: 780 } })
 test('navigation fits a phone with sign-in enabled', async ({ page }) => {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: { configured: true, user: null } }),
-  )
-  await page.goto(process.env.RABBITRY_URL || 'http://localhost:5173')
+  await page.goto('/')
   const fits = async () =>
     expect(await page.locator('body').evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375)
   await fits()
@@ -19,31 +17,128 @@ test('navigation fits a phone with sign-in enabled', async ({ page }) => {
   await fits()
 })
 
-test('the account photo fits beside sign out and falls back to an initial', async ({ page }) => {
-  const user = {
-    name: 'Sam',
-    email: 'sam@example.org',
-    picture: 'https://lh3.googleusercontent.com/a/sam',
-  }
-  const { data } = JSON.parse(
-    readFileSync(new URL('./fixtures/fern-lane.json', import.meta.url), 'utf8'),
-  )
-  await page.route('**/api/session', (route) => route.fulfill({ json: { configured: true, user } }))
-  await page.route('**/api/herd', (route) =>
-    route.fulfill({ json: { version: 1, data, email: user.email } }),
-  )
-  await page.route(user.picture, (route) => route.fulfill({ path: 'apps/web/public/rabbit.svg' }))
-  await page.goto(process.env.RABBITRY_URL || 'http://localhost:5173')
-  const avatar = page.getByRole('img', { name: user.name })
+test('the account photo fits beside sign out and falls back to an initial', async ({
+  page,
+  browser,
+}) => {
+  test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
+  await page.goto('/api/login')
+  await importTestHerd(page)
+  await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
+  const avatar = page.getByRole('img', { name: 'Sample' })
   const photo = avatar.locator('img')
-  await expect(photo).toHaveAttribute('src', user.picture)
+  await expect(photo).toHaveAttribute('src', '/rabbit.svg?avatar=sample')
   await expect
     .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0)
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeInViewport({ ratio: 1 })
   expect(await page.locator('body').evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375)
 
-  await page.route(user.picture, (route) => route.abort())
-  await page.reload()
-  await expect(avatar).toHaveText('S')
+  // Give the failed request a fresh image cache, keeping the same signed-in session.
+  const cold = await browser.newPage({
+    storageState: await page.context().storageState(),
+    viewport: page.viewportSize(),
+  })
+  try {
+    await cold.route('**/rabbit.svg?avatar=sample', (route) => route.fulfill({ status: 404 }))
+    const missing = cold.waitForResponse('**/rabbit.svg?avatar=sample')
+    await cold.goto(page.url())
+    expect((await missing).status()).toBe(404)
+    await expect(cold.getByRole('img', { name: 'Sample' })).toHaveText('S')
+  } finally {
+    await cold.close()
+  }
+})
+
+test.describe('touch workflows', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true })
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    await importTestHerd(page)
+  })
+
+  test('return to the filtered herd and switch between dated records', async ({ page }) => {
+    await page.getByRole('button', { name: 'Active' }).tap()
+    const search = page.getByLabel('Search records')
+    await search.fill('FL05')
+    await page.getByRole('link', { name: /Poppy.*Doe.*FL05/ }).tap()
+    await page.getByRole('banner').getByRole('link', { name: 'Rabbits' }).first().tap()
+    await expect(search).toHaveValue('FL05')
+    await expect(page.getByRole('button', { name: 'Active' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    const nav = page.getByRole('navigation')
+    await nav.getByText('Litters').tap()
+    await expect(
+      page.getByRole('link', { name: /Maple × Ash.*2 weaned.*03\/18\/2025/ }),
+    ).toBeVisible()
+    await nav.getByText('Wool').tap()
+    await page.getByRole('link', { name: /Maple.*245 g prime.*06\/01\/2025/ }).tap()
+    await expect(page.getByLabel('Prime (g)')).toHaveValue('245')
+    await page.getByRole('button', { name: 'Cancel' }).tap()
+    await expect(nav.getByText('Wool')).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('save and validation stay in reach on a long form', async ({ page }) => {
+    await page.getByRole('link', { name: 'Add rabbit' }).tap()
+    await page.getByText('More details').tap()
+    await page.getByLabel('Notes').fill('New addition')
+    await page.getByLabel('Notes').scrollIntoViewIfNeeded()
+    const save = page.getByRole('button', { name: 'Save' })
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await save.tap()
+    await expect(page.getByRole('alert')).toBeInViewport()
+    await page.getByLabel('Name', { exact: true }).fill('Holly')
+    await save.tap()
+    await expect(page.getByRole('heading', { name: 'Holly' })).toBeVisible()
+    await expect(page.getByText('New addition')).toBeVisible()
+  })
+
+  test('edit ancestors in place, revert and download without changing the herd', async ({
+    page,
+  }) => {
+    await page.getByRole('link', { name: /Poppy/ }).tap()
+    await page.getByRole('link', { name: 'Pedigree' }).tap()
+    const dam = page.getByRole('group', { name: 'Dam', exact: true })
+    await dam.getByText('Maple', { exact: true }).tap()
+    const name = dam.getByLabel('Name', { exact: true })
+    await name.fill('Clover')
+    await expect(dam.getByLabel('Tattoo #')).toHaveValue('FL02')
+    await dam.getByText('IAGARB points').tap()
+    await dam.getByLabel('Weight', { exact: true }).fill('8')
+    await page.getByRole('button', { name: 'Revert edits' }).tap()
+    await expect(name).toHaveValue('Maple')
+    await expect(dam.getByLabel('Weight', { exact: true })).toHaveValue('')
+    await page.getByText('Grandparents', { exact: true }).tap()
+    await expect(page.getByRole('group', { name: 'Dam’s sire', exact: true })).toContainText(
+      'Basil',
+    )
+    await page.getByText('Great-grandparents', { exact: true }).tap()
+    const ancestor = page.getByRole('group', { name: 'Dam’s dam’s sire' })
+    await ancestor.getByText('Dam’s dam’s sire').tap()
+    await ancestor.getByLabel('Name', { exact: true }).fill('Rowan')
+    await expect(ancestor.getByText('Rowan')).toBeVisible()
+    await page.getByText('Wool', { exact: true }).tap()
+    await page.getByLabel('GW 1').fill('105')
+    expect(
+      await page
+        .locator('main')
+        .evaluate((main) =>
+          Array.from(main.querySelectorAll('div,table')).every(
+            (el) => el.scrollWidth <= el.clientWidth,
+          ),
+        ),
+    ).toBeTruthy()
+    await page.route('**/iagarb-template.pdf', (route) => route.abort(), { times: 1 })
+    await page.getByRole('button', { name: 'Download PDF' }).tap()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(ancestor.getByLabel('Name', { exact: true })).toHaveValue('Rowan')
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download PDF' }).tap()
+    expect((await download).suggestedFilename()).toContain('Poppy')
+    await page.getByRole('link', { name: 'Back' }).tap()
+    await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
+  })
 })

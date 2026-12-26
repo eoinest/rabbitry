@@ -12,6 +12,10 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
 - Choose **Import file** on the empty screen or use the arrow menu above the list. Confirm the counts before replacing a herd.
 
+## Navigation
+
+Rabbitry keeps the selected section, record and view in the URL. For example, `/rabbits/5/pedigree` opens rabbit 5’s pedigree and `/wool/3/edit` edits shearing 3. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the current account or browser. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
+
 ## Storage and backups
 
 Signed-out records live in IndexedDB in this browser. Clearing site data or using private browsing can erase them. Download a **Full backup · JSON** before switching browsers or replacing records. A signed-in account uses its own versioned snapshot on Neon. Local records stay separate. To transfer them, back up before signing in and then import the JSON into the account.
@@ -37,7 +41,7 @@ pnpm db:generate
 pnpm dev
 ```
 
-Open http://localhost:5173.
+Open http://localhost:5173. See [the TanStack Start development guide](AGENTS.md) for project conventions, official documentation and installed agent skills. To test with fictional records, use **Import file** in an empty, signed-out development browser and select [fern-lane.json](e2e/fixtures/fern-lane.json). Changes persist in that browser. Reimporting the fixture replaces the current herd.
 
 For Google sign-in and Neon sync, follow the [server setup guide](apps/server/setup.md). The Google OAuth client must use the site's exact origin followed by `/api/callback`. Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
@@ -45,7 +49,7 @@ For Google sign-in and Neon sync, follow the [server setup guide](apps/server/se
 pnpm fmt
 pnpm check
 pnpm exec playwright install chromium
-# With the app running
+# Starts its own isolated test server
 pnpm exec playwright test
 ```
 
@@ -55,12 +59,12 @@ Set `RABBITRY_XML` to an absolute path outside the repository to include an opti
 
 ## Project structure
 
-- `apps/web` contains the React and Vite UI.
-- `apps/server` handles Google OAuth, cookies and account access.
+- `apps/web` runs TanStack Start with React, file-based routes, server functions and a Nitro production build.
+- `apps/server` shares Google OAuth, session and account storage logic between server functions and HTTP routes.
 - `packages/core` handles records, import, export and review.
 - `packages/db` contains the Prisma schema, migrations and PostgreSQL store.
 - `packages/iagarb` contains the pedigree and PDF tools.
 - `packages/lints` contains Rabbitry’s custom Oxlint rules and their tests.
-- `api` adapts the server for Vercel. The deployment root is the repository root.
+- Vercel builds from the repository root. Nitro emits the server function and static assets together.
 
 The pedigree editor, CSV parser and PDF renderer adapt [eoinest/iagarb-pedigree](https://github.com/eoinest/iagarb-pedigree/tree/d69be17bf043496cc98a473e5af01680f506815f) under its MIT license. The blank form is © IAGARB and excluded from the code license. Development and production builds retrieve the pinned form and verify its checksum.

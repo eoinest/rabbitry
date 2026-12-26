@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 const breeds = ['German', 'Giant', 'French', 'English', 'Satin', 'New Zealand']
 const control =
-  'h-10 w-full min-w-0 rounded-md bg-neutral-50 px-3 text-base outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-700 sm:text-sm'
+  'h-11 sm:h-10 w-full min-w-0 rounded-md bg-neutral-50 px-3 text-base outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-700 sm:text-sm'
 
 type Props = { value: string; onChange: (breed: string) => void }
 

@@ -6,6 +6,8 @@ import {
   type Pedigree,
   type Rabbit,
 } from '@pedigree/iagarb'
+import { ChevronDown } from 'lucide-react'
+import { useMediaQuery } from '../useMediaQuery'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 
 type Change = (fn: (draft: Pedigree) => void) => void
@@ -45,7 +47,7 @@ function Field({
 }) {
   return (
     <label className={`block min-w-0 ${className}`}>
-      <span className="block px-2 text-[11px] font-medium tracking-wide text-neutral-400 uppercase">
+      <span className="block px-2 max-lg:mb-1 text-[11px] font-medium tracking-wide text-neutral-400 uppercase">
         {label}
       </span>
       {children}
@@ -53,17 +55,62 @@ function Field({
   )
 }
 
+function Fold({
+  label,
+  summary,
+  children,
+  expanded,
+}: {
+  label: string
+  summary: ReactNode
+  children: ReactNode
+  expanded?: boolean
+}) {
+  return (
+    <details
+      aria-label={label}
+      className="border-b border-neutral-100 open:[&>summary>svg]:rotate-180"
+      open={expanded}
+    >
+      <summary className="flex min-h-14 list-none items-center gap-3 py-2">
+        {summary}
+        <ChevronDown size={16} className="shrink-0 text-neutral-400" />
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
+  )
+}
+
 function Section({
   title,
   children,
-  className = '',
+  compact,
+  hint,
+  expanded,
 }: {
   title: string
   children: ReactNode
-  className?: string
+  compact?: boolean
+  hint?: string
+  expanded?: boolean
 }) {
+  if (compact)
+    return (
+      <Fold
+        label={title}
+        expanded={expanded}
+        summary={
+          <>
+            <h2 className="mr-auto shrink-0 font-medium">{title}</h2>
+            <span className="truncate text-sm text-neutral-500">{hint}</span>
+          </>
+        }
+      >
+        {children}
+      </Fold>
+    )
   return (
-    <section className={className}>
+    <section>
       <h2 className="mb-3 px-2 text-xs font-semibold tracking-widest text-neutral-900 uppercase">
         {title}
       </h2>
@@ -111,6 +158,8 @@ export function Sheet({
   rabbits: Rabbit[]
   onChange: (next: Pedigree) => void
 }) {
+  const compact = useMediaQuery('(width < 64rem)')
+
   const change: Change = (fn) => {
     const next = structuredClone(value)
     fn(next)
@@ -128,15 +177,106 @@ export function Sheet({
     change((d) => void (d.ancestors[i]!.name = name))
   }
 
+  // The table and the phone layout edit the same cells, including herd autofill.
+  function ancestorRow(i: number) {
+    const a = value.ancestors[i]!
+    const b = base.ancestors[i]!
+    const slot = ANCESTOR_SLOTS[i]!
+    const fields = (
+      [
+        ['name', 'Name'],
+        ['tattoo', 'Tattoo #'],
+        ['breeder', 'Breeder'],
+        ['gwAw', 'GW/AW'],
+      ] as const
+    ).map(([key, label]) => {
+      const cell = (
+        <Cell
+          list={key === 'name' ? 'herd' : undefined}
+          value={a[key]}
+          base={b[key]}
+          onValue={(v) =>
+            key === 'name' ? setAncestorName(i, v) : change((d) => void (d.ancestors[i]![key] = v))
+          }
+          className={key === 'tattoo' ? 'font-mono text-xs' : ''}
+        />
+      )
+      if (!compact) return <td key={key}>{cell}</td>
+      return (
+        <Field
+          key={key}
+          label={label}
+          className={key === 'name' || key === 'breeder' ? 'col-span-2' : ''}
+        >
+          {cell}
+        </Field>
+      )
+    })
+    const points = POINT_KEYS.map((pk) => {
+      const cell = (
+        <Cell
+          inputMode="decimal"
+          value={a.points[pk]}
+          base={b.points[pk]}
+          onValue={(v) => change((d) => void (d.ancestors[i]!.points[pk] = v))}
+          className={`px-0 text-center ${pk === 'total' ? 'font-semibold' : ''}`}
+        />
+      )
+      if (!compact) return <td key={pk}>{cell}</td>
+      return (
+        <Field key={pk} label={RESULT_LABEL[pk]}>
+          {cell}
+        </Field>
+      )
+    })
+    if (!compact)
+      return (
+        <tr key={slot.key}>
+          <td className="pr-2 text-xs whitespace-nowrap">
+            <span className={slot.key.startsWith('S') ? 'text-neutral-900' : 'text-neutral-400'}>
+              {slot.label}
+            </span>
+          </td>
+          {fields}
+          {points}
+        </tr>
+      )
+
+    const relation = [...slot.key]
+      .map((side, level) => {
+        const name = side === 'S' ? 'Sire' : 'Dam'
+        return level === 0 ? name : name.toLowerCase()
+      })
+      .join('’s ')
+    return (
+      <Fold
+        label={relation}
+        key={slot.key}
+        summary={
+          <>
+            <span className="mr-auto shrink-0 text-sm text-neutral-500">{relation}</span>
+            <span className="truncate text-sm font-medium">{a.name || a.tattoo || '—'}</span>
+          </>
+        }
+      >
+        <div className="grid grid-cols-3 gap-3">{fields}</div>
+        <details className="mt-1">
+          <summary className="py-3 text-sm text-neutral-600">IAGARB points</summary>
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">{points}</div>
+        </details>
+      </Fold>
+    )
+  }
+
   return (
-    <div className="space-y-14">
+    <div className="pedigree-sheet lg:space-y-14">
       <datalist id="herd">
         {rabbits.map((x) => (
           <option key={x.id} value={x.name} />
         ))}
       </datalist>
 
-      <Section title="Rabbit">
+      <Section compact={compact} title="Rabbit" hint={r.name || r.tattoo}>
         <div className="grid grid-cols-2 gap-x-2 gap-y-4 md:grid-cols-12">
           <Field label="Name" className="col-span-2 md:col-span-4">
             <Cell
@@ -162,7 +302,7 @@ export function Sheet({
             />
           </Field>
           <Field label="Gender" className="md:col-span-2">
-            <div className="flex h-8 gap-1">
+            <div className="flex h-11 gap-1 lg:h-8">
               {['Buck', 'Doe'].map((g) => (
                 <button
                   key={g}
@@ -170,6 +310,7 @@ export function Sheet({
                   onClick={() =>
                     change((d) => void (d.rabbit.gender = d.rabbit.gender === g ? '' : g))
                   }
+                  aria-pressed={r.gender === g}
                   data-on={r.gender === g || undefined}
                   className="flex-1 rounded-md text-sm text-neutral-400 transition hover:bg-neutral-50 data-on:bg-neutral-900 data-on:text-white"
                 >
@@ -218,92 +359,57 @@ export function Sheet({
         </div>
       </Section>
 
-      <Section title="Pedigree">
-        <div className="-mx-2 overflow-x-auto px-2">
-          <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-sm">
-            <thead>
-              <tr className="text-[11px] font-medium tracking-wide text-neutral-400 uppercase">
-                <th className="w-24" />
-                <th className="px-2 pb-2 text-left font-medium">Name</th>
-                <th className="w-32 px-2 pb-2 text-left font-medium">Tattoo #</th>
-                <th className="w-36 px-2 pb-2 text-left font-medium">Breeder</th>
-                <th className="w-24 px-2 pb-2 text-left font-medium">GW/AW</th>
-                {POINT_KEYS.map((k) => (
-                  <th key={k} className="w-11 pb-2 text-center font-medium">
-                    {POINT_LABEL[k]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {GENERATIONS.map((g) => (
-              <tbody
-                key={g.title}
-                className="[&>tr:first-child>td]:border-t [&>tr:first-child>td]:border-neutral-200 [&>tr:first-child>td]:pt-2 [&>tr:last-child>td]:pb-2"
-              >
-                {value.ancestors.slice(g.from, g.to).map((a, k) => {
-                  const i = g.from + k
-                  const b = base.ancestors[i]
-                  const slot = ANCESTOR_SLOTS[i]!
-                  const sireSide = slot.key.startsWith('S')
-                  return (
-                    <tr key={slot.key}>
-                      <td className="pr-2 text-xs whitespace-nowrap">
-                        <span className={sireSide ? 'text-neutral-900' : 'text-neutral-400'}>
-                          {slot.label}
-                        </span>
-                      </td>
-                      <td>
-                        <Cell
-                          list="herd"
-                          value={a.name}
-                          base={b?.name}
-                          onValue={(v) => setAncestorName(i, v)}
-                        />
-                      </td>
-                      <td>
-                        <Cell
-                          value={a.tattoo}
-                          base={b?.tattoo}
-                          onValue={(v) => change((d) => void (d.ancestors[i]!.tattoo = v))}
-                          className="font-mono text-xs"
-                        />
-                      </td>
-                      <td>
-                        <Cell
-                          value={a.breeder}
-                          base={b?.breeder}
-                          onValue={(v) => change((d) => void (d.ancestors[i]!.breeder = v))}
-                        />
-                      </td>
-                      <td>
-                        <Cell
-                          value={a.gwAw}
-                          base={b?.gwAw}
-                          onValue={(v) => change((d) => void (d.ancestors[i]!.gwAw = v))}
-                        />
-                      </td>
-                      {POINT_KEYS.map((pk) => (
-                        <td key={pk}>
-                          <Cell
-                            inputMode="decimal"
-                            value={a.points[pk]}
-                            base={b?.points[pk]}
-                            onValue={(v) => change((d) => void (d.ancestors[i]!.points[pk] = v))}
-                            className={`px-0 text-center ${pk === 'total' ? 'font-semibold' : ''}`}
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  )
-                })}
-              </tbody>
-            ))}
-          </table>
-        </div>
-      </Section>
+      {compact ? (
+        GENERATIONS.map(({ title, from, to }) => {
+          const entries = value.ancestors.slice(from, to)
+          const known = entries.filter((a) => a.name || a.tattoo).length
+          return (
+            <Section
+              key={title}
+              compact
+              title={title}
+              hint={`${known} of ${entries.length}`}
+              expanded={from === 0}
+            >
+              <div className="pl-3 [&>details:last-child]:border-0">
+                {entries.map((_, index) => ancestorRow(from + index))}
+              </div>
+            </Section>
+          )
+        })
+      ) : (
+        <Section title="Pedigree">
+          <div className="-mx-2 overflow-x-auto px-2">
+            <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr className="text-[11px] font-medium tracking-wide text-neutral-400 uppercase">
+                  <th className="w-24" />
+                  <th className="px-2 pb-2 text-left font-medium">Name</th>
+                  <th className="w-32 px-2 pb-2 text-left font-medium">Tattoo #</th>
+                  <th className="w-36 px-2 pb-2 text-left font-medium">Breeder</th>
+                  <th className="w-24 px-2 pb-2 text-left font-medium">GW/AW</th>
+                  {POINT_KEYS.map((k) => (
+                    <th key={k} className="w-11 pb-2 text-center font-medium">
+                      {POINT_LABEL[k]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              {GENERATIONS.map((g) => (
+                <tbody
+                  key={g.title}
+                  className="[&>tr:first-child>td]:border-t [&>tr:first-child>td]:border-neutral-200 [&>tr:first-child>td]:pt-2 [&>tr:last-child>td]:pb-2"
+                >
+                  {value.ancestors.slice(g.from, g.to).map((_, k) => ancestorRow(g.from + k))}
+                </tbody>
+              ))}
+            </table>
+          </div>
+        </Section>
+      )}
 
-      <div className="grid gap-14 lg:grid-cols-3 lg:gap-8">
-        <Section title="Judging">
+      <div className="lg:grid lg:grid-cols-3 lg:gap-8">
+        <Section compact={compact} title="Judging">
           <div className="space-y-3">
             {(
               [
@@ -335,7 +441,7 @@ export function Sheet({
           </div>
         </Section>
 
-        <Section title="Results">
+        <Section compact={compact} title="Results">
           <div className="divide-y divide-neutral-100">
             {POINT_KEYS.map((k) => (
               <label key={k} className="flex items-center gap-3 py-0.5">
@@ -361,9 +467,9 @@ export function Sheet({
           </div>
         </Section>
 
-        <Section title="Wool">
+        <Section compact={compact} title="Wool">
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 items-end gap-2">
               <Field label="Crimp">
                 <Cell
                   value={w.crimp}
@@ -410,6 +516,7 @@ export function Sheet({
                       <td key={i}>
                         <Cell
                           inputMode="decimal"
+                          aria-label={row.toUpperCase() + ' ' + (i === 3 ? 'total' : i + 1)}
                           value={v}
                           base={base.wool[row][i]}
                           onValue={(nv) => change((d) => void (d.wool[row][i] = nv))}
@@ -421,7 +528,7 @@ export function Sheet({
                 ))}
               </tbody>
             </table>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 items-end gap-2">
               <Field label="After shearing">
                 <div className="relative">
                   <Cell
@@ -431,7 +538,7 @@ export function Sheet({
                     onValue={(v) => change((d) => void (d.wool.weightAfterShearing = v))}
                     className="pr-8"
                   />
-                  <span className="pointer-events-none absolute top-1.5 right-2 text-sm text-neutral-300">
+                  <span className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-2 text-sm text-neutral-300">
                     lbs
                   </span>
                 </div>

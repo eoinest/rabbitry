@@ -16,3 +16,7 @@ playwright-report/
 *.tsbuildinfo
 .vercel/
 .vercel
+
+.output/
+.tanstack/
+.nitro/

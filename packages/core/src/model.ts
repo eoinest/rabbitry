@@ -63,3 +63,48 @@ export const newAnimal = (id: string): Animal => ({
 export type Kind = 'rabbits' | 'litters' | 'wool'
 export const archived = (r: Animal) => /^arch/i.test(r.area)
 export const label = (r: Animal) => r.name || r.tattoo || 'Rabbit #' + r.id
+
+// Imported backups and persisted account snapshots must have the same record shape.
+export function isHerd(value: unknown): value is Herd {
+  if (typeof value !== 'object' || !value) return false
+  const data = Object.fromEntries(Object.entries(value))
+  if (typeof (data.originalXml ?? '') !== 'string') return false
+  for (const [key, model] of Object.entries({
+    rabbits: newAnimal(''),
+    litters: {
+      id: '',
+      sireId: '',
+      damId: '',
+      born: '',
+      bred: '',
+      weaned: '',
+      numberBorn: '',
+      numberWeaned: '',
+      notes: '',
+    },
+    wool: {
+      id: '',
+      rabbitId: '',
+      date: '',
+      prime: '',
+      grade2: '',
+      combings: '',
+      bodyWeight: '',
+      notes: '',
+    },
+  })) {
+    const seen = new Set()
+    if (!Array.isArray(data[key])) return false
+    for (const row of data[key]) {
+      if (!row?.id || seen.has(row.id)) return false
+      seen.add(row.id)
+      for (const field of Object.keys(model)) {
+        if (field === 'points') {
+          for (const k of Object.keys(newAnimal('').points))
+            if (typeof row.points?.[k] !== 'string') return false
+        } else if (typeof row[field] !== 'string') return false
+      }
+    }
+  }
+  return true
+}

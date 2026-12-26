@@ -6,7 +6,7 @@ You can run Rabbitry locally without credentials. The server leaves sign-in disa
 
 1. Create a [Neon PostgreSQL project](https://neon.com/docs/guides/prisma) and copy its connection URL. Use a dedicated database. The direct connection URL works for both migrations and a single server.
 2. In [Google Cloud](https://developers.google.com/identity/protocols/oauth2/web-server), configure an OAuth consent screen with email, profile and OpenID scopes. Create a Web application client. Add `http://localhost:5173/api/callback` as an authorized redirect URI. In testing mode, add your account as a test user.
-3. Set these values in a private `.env` in the repository root. The Vite development server proxies requests under `/api` to the Express process on port 4100.
+3. Set these values in a private `.env` in the repository root. TanStack Start serves the UI, server functions and HTTP endpoints on the same origin.
 
 ```dotenv
 APP_ORIGIN=http://localhost:5173
@@ -19,9 +19,9 @@ GOOGLE_CLIENT_SECRET=your-client-secret
 
 ## Hosting
 
-Set the environment variables in your host's secret manager. Use your site's HTTPS address as APP_ORIGIN and register its exact `/api/callback` URL in Google Cloud. Run `pnpm build`, apply migrations with `pnpm db:migrate`, then run `NODE_ENV=production pnpm start` behind HTTPS. Express serves both the Vite build and the API on PORT (default 4100). Keep these variables out of Vite's client environment.
+Set the environment variables in your host's secret manager. Use your site's HTTPS address as APP_ORIGIN and register its exact `/api/callback` URL in Google Cloud. Run `pnpm build`, apply migrations with `pnpm db:migrate`, then run `NODE_ENV=production pnpm start` behind HTTPS. Nitro serves the application on PORT (default 3000). Keep these variables out of Vite's client environment.
 
-Each account has one versioned JSON snapshot, limited to 10 MB per request. A stale write returns 409. The server identifies the owner from the verified Google subject. It stores hashed session tokens with a 14-day expiration. Logout revokes the session. Each save replaces the prior snapshot, so keep independent backups.
+Each account has one versioned JSON snapshot, limited to 10 MB per request. The HTTP API returns 409 for a stale write. The editor keeps the draft and displays a conflict message. The server identifies the owner from the verified Google subject. It stores hashed session tokens with a 14-day expiration. Logout revokes the session. Each save replaces the prior snapshot, so keep independent backups.
 
 ## Verification
 
@@ -35,4 +35,4 @@ Vercel runs `pnpm build:vercel`. After the app builds successfully, only `VERCEL
 
 Commit migration SQL with schema changes. Keep migrations compatible with the running release because the previous code can still serve requests during deployment and rolling back the app does not undo database changes.
 
-The Vite bundle is served statically and all API routes use one Node.js function. [Vercel's function limit](https://vercel.com/docs/functions/limitations) caps requests and responses at 4.5 MB, including the JSON envelope. Use a standalone server if you need larger snapshots.
+The [TanStack Start hosting guide](https://tanstack.com/start/latest/docs/framework/react/guide/hosting) describes the Nitro integration. Our build emits the static assets and Node function in the repository root under `.vercel/output`. [Vercel's function limit](https://vercel.com/docs/functions/limitations) caps requests and responses at 4.5 MB, including HTML and serialized route data. Allow room for both in the rendered response. Use a standalone server if you need larger snapshots.

@@ -1,16 +1,23 @@
-import { useMemo, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { createPaths, recordParams, recordTarget } from './paths'
+import { useMemo } from 'react'
 import { archived, label, type Herd, type Kind } from '@rabbitry/core/model'
 import { formatDate, formatGender } from '@pedigree/iagarb'
 import { ChevronRight, ArrowLeft, Plus, Search } from 'lucide-react'
 import type { Issue } from '@rabbitry/core/review'
 export const sections = { rabbits: 'Rabbits', litters: 'Litters', wool: 'Wool' }
 const addLabels = { rabbits: 'Add rabbit', litters: 'Add litter', wool: 'Add shearing' }
-type Props = { herd: Herd; kind: Kind; open: (id: string) => void; issues: Issue[] }
+export const initialList = { query: '', filter: 'All', limit: 60 }
+type Props = {
+  herd: Herd
+  kind: Kind
+  issues: Issue[]
+  list: typeof initialList
+  setList: (next: typeof initialList) => void
+}
 
-export function Records({ herd, kind, open, issues }: Props) {
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState('All')
-  const [limit, setLimit] = useState(60)
+export function Records({ herd, kind, issues, list, setList }: Props) {
+  const { query, limit } = list
   const rows = useMemo(() => {
     const names = new Map(herd.rabbits.map((r) => [r.id, label(r)]))
     const name = (id: string) => names.get(id) || (id ? 'Unlinked #' + id : '')
@@ -31,8 +38,20 @@ export function Records({ herd, kind, open, issues }: Props) {
         ]
           .join(' ')
           .toLowerCase()
+        const subtitle =
+          'sex' in r
+            ? [cells[2], r.breed]
+            : 'born' in r
+              ? [
+                  r.numberBorn && r.numberBorn + ' born',
+                  r.numberWeaned && r.numberWeaned + ' weaned',
+                ]
+              : [r.prime && r.prime + ' g prime', r.grade2 && r.grade2 + ' g grade 2']
         return {
           id: r.id,
+          title: 'born' in r ? [cells[0], cells[1]].filter(Boolean).join(' × ') : cells[0],
+          subtitle: subtitle.filter(Boolean).join(' · '),
+          detail: 'sex' in r ? (r.tattoo !== cells[0] ? r.tattoo : '') : formatDate(cells[4]),
           cells,
           search,
           flagged: flagged.has(r.id),
@@ -41,12 +60,13 @@ export function Records({ herd, kind, open, issues }: Props) {
       })
       .sort((a, b) =>
         kind === 'rabbits'
-          ? a.cells[0].localeCompare(b.cells[0])
-          : b.cells[4].localeCompare(a.cells[4]),
+          ? a.cells[0].localeCompare(b.cells[0], 'en')
+          : b.cells[4].localeCompare(a.cells[4], 'en'),
       )
   }, [kind, herd, issues])
   const filters = kind === 'rabbits' ? ['All', 'Active', 'Archived'] : ['All']
-  if (rows.some((r) => r.flagged)) filters.push('Review')
+  if (list.filter === 'Review' || rows.some((r) => r.flagged)) filters.push('Review')
+  const filter = filters.includes(list.filter) ? list.filter : 'All'
   const shown = rows.filter(
     (r) =>
       r.search.includes(query.toLowerCase().trim()) &&
@@ -67,43 +87,41 @@ export function Records({ herd, kind, open, issues }: Props) {
   ]
   return (
     <>
-      <div className="mb-7 flex items-center justify-between">
+      <div className="mb-4 flex items-center justify-between sm:mb-7">
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           {sections[kind]}
           <span className="text-sm font-normal tracking-normal text-neutral-500">
             {shown.length}
           </span>
         </h1>
-        <button className="btn" onClick={() => open('')}>
+        <Link className="btn max-sm:px-4" to={createPaths[kind]} search>
           <Plus size={16} />
           {addLabels[kind]}
-        </button>
+        </Link>
       </div>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <label className="flex h-10 min-w-48 flex-1 items-center gap-2 rounded-xl bg-neutral-100/80 px-3 focus-within:ring-1 focus-within:ring-neutral-400">
+      <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-6 sm:gap-3">
+        <label className="flex h-11 min-w-0 flex-1 basis-full sm:h-10 sm:min-w-48 sm:basis-0 items-center gap-2 rounded-xl bg-neutral-100/80 px-3 focus-within:ring-1 focus-within:ring-neutral-400">
           <Search size={16} className="shrink-0 text-neutral-500" />
           <input
             type="search"
             aria-label="Search records"
-            placeholder={kind === 'rabbits' ? 'Search by name, tattoo or breed' : 'Search records'}
+            placeholder={kind === 'rabbits' ? 'Name, tattoo or breed' : 'Search records'}
             className="min-w-0 flex-1 bg-transparent text-sm outline-none!"
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value)
-              setLimit(60)
+              setList({ query: e.target.value, filter, limit: initialList.limit })
             }}
           />
         </label>
         {filters.length > 1 && (
-          <div className="flex gap-1">
+          <div className="flex gap-1 max-sm:w-full">
             {filters.map((f) => (
               <button
                 key={f}
-                className="rounded-full px-3 py-2 text-sm text-neutral-500 aria-pressed:bg-neutral-100 aria-pressed:font-medium aria-pressed:text-neutral-900"
+                className="min-h-11 min-w-11 rounded-full px-3 py-2 text-sm max-[23rem]:px-2 sm:min-h-0 sm:min-w-0 text-neutral-500 aria-pressed:bg-neutral-100 aria-pressed:font-medium aria-pressed:text-neutral-900"
                 aria-pressed={f === filter}
                 onClick={() => {
-                  setFilter(f)
-                  setLimit(60)
+                  setList({ query, filter: f, limit: initialList.limit })
                 }}
               >
                 {f}
@@ -112,7 +130,7 @@ export function Records({ herd, kind, open, issues }: Props) {
           </div>
         )}
       </div>
-      <div className="caption flex gap-3 border-b border-neutral-200 px-2 py-3">
+      <div className="caption hidden gap-3 sm:flex border-b border-neutral-200 px-2 py-3">
         {cols.map((c, i) => (
           <span key={c} className={widths[i]}>
             {c}
@@ -121,14 +139,36 @@ export function Records({ herd, kind, open, issues }: Props) {
         <span className="w-4" />
       </div>
       {shown.slice(0, limit).map((row) => (
-        <button
+        <Link
           key={row.id}
-          onClick={() => open(row.id)}
-          className="group flex w-full items-center gap-3 border-b border-neutral-100 px-2 py-4 text-left text-sm text-neutral-600 hover:bg-neutral-50"
+          {...recordTarget(kind, row.id)}
+          search
+          className="group flex min-h-15 w-full items-center gap-2 border-b border-neutral-100 py-3 text-left text-sm text-neutral-600 hover:bg-neutral-50 sm:min-h-0 sm:gap-3 sm:px-2 sm:py-4"
         >
+          <span className="min-w-0 flex-1 sm:hidden">
+            <span className="flex items-center gap-2">
+              <span className="truncate text-base font-medium text-neutral-900">
+                {row.title || '#' + row.id}
+              </span>
+              {row.flagged && (
+                <span
+                  className="size-1.5 shrink-0 rounded-full bg-amber-600"
+                  aria-label="Needs review"
+                />
+              )}
+            </span>
+            <span className="block truncate text-[13px] text-neutral-500">
+              {[row.archive && 'Archived', row.subtitle].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          <span className="max-w-[40%] truncate text-neutral-500 sm:hidden">{row.detail}</span>
           {row.cells.map((cell, i) => (
             <span
-              className={widths[i] + ' truncate ' + (i === 0 ? 'font-medium text-neutral-900' : '')}
+              className={
+                widths[i] +
+                ' max-sm:hidden truncate ' +
+                (i === 0 ? 'font-medium text-neutral-900' : '')
+              }
               key={i}
             >
               {(i === 4 ? formatDate(cell) : cell) || '—'}
@@ -143,8 +183,11 @@ export function Records({ herd, kind, open, issues }: Props) {
               )}
             </span>
           ))}
-          <ChevronRight size={16} className="text-neutral-300 group-hover:text-neutral-700" />
-        </button>
+          <ChevronRight
+            size={16}
+            className="shrink-0 text-neutral-400 group-hover:text-neutral-700"
+          />
+        </Link>
       ))}
       {!shown.length && (
         <p className="py-14 text-center text-sm text-neutral-500">
@@ -152,7 +195,7 @@ export function Records({ herd, kind, open, issues }: Props) {
         </p>
       )}
       {shown.length > limit && (
-        <button className="soft mt-4" onClick={() => setLimit(limit + 100)}>
+        <button className="soft mt-4" onClick={() => setList({ ...list, limit: limit + 100 })}>
           Show more ({shown.length - limit})
         </button>
       )}
@@ -160,23 +203,7 @@ export function Records({ herd, kind, open, issues }: Props) {
   )
 }
 
-export function Detail({
-  herd,
-  id,
-  issues,
-  go,
-  edit,
-  pedigree,
-  back,
-}: {
-  herd: Herd
-  id: string
-  issues: Issue[]
-  go: (id: string) => void
-  edit: () => void
-  pedigree: () => void
-  back: () => void
-}) {
+export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: Issue[] }) {
   const r = herd.rabbits.find((r) => r.id === id)!
   const kin = herd.rabbits.filter((a) => a.sireId === id || a.damId === id)
   const wool = herd.wool.filter((w) => w.rabbitId === id)
@@ -184,20 +211,25 @@ export function Detail({
   function relative(key: string, fallback: string) {
     const parent = herd.rabbits.find((a) => a.id === key)
     return parent ? (
-      <button className="link" onClick={() => go(key)}>
+      <Link
+        className="link max-sm:-my-2.5 max-sm:py-2.5 max-sm:text-left max-sm:text-base"
+        to="/rabbits/$id"
+        params={recordParams(key)}
+        search
+      >
         {label(parent)}
-      </button>
+      </Link>
     ) : (
       fallback || '—'
     )
   }
   return (
-    <div className="mx-auto max-w-2xl">
-      <button className="soft mb-7 -ml-3" onClick={back}>
+    <div className="mx-auto max-w-2xl wrap-anywhere">
+      <Link className="soft mb-7 -ml-3 max-sm:hidden" to="/rabbits" search>
         <ArrowLeft size={16} /> Rabbits
-      </button>
+      </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <div className="max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{label(r)}</h1>
           <p className="mt-1 text-sm text-neutral-500">
             {[r.tattoo, formatGender(r.sex), r.breed, archived(r) ? 'Archived' : '', '#' + id]
@@ -205,13 +237,23 @@ export function Detail({
               .join(' · ')}
           </p>
         </div>
-        <div className="flex gap-2">
-          <button className="soft" onClick={edit}>
+        <div className="flex gap-2 max-sm:w-full max-sm:flex-row-reverse">
+          <Link
+            className="soft max-sm:flex-1 max-sm:bg-neutral-100"
+            to="/rabbits/$id/edit"
+            params={recordParams(id)}
+            search
+          >
             Edit
-          </button>
-          <button className="btn" onClick={pedigree}>
+          </Link>
+          <Link
+            className="btn max-sm:flex-1"
+            to="/rabbits/$id/pedigree"
+            params={recordParams(id)}
+            search
+          >
             Pedigree
-          </button>
+          </Link>
         </div>
       </div>
       {issues
@@ -221,7 +263,7 @@ export function Detail({
             {i.message}
           </p>
         ))}
-      <dl className="mt-8 grid grid-cols-2 gap-6 border-y border-neutral-100 py-7 text-sm">
+      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-neutral-100 py-5 sm:mt-8 sm:gap-y-6 sm:py-7 text-sm">
         {Object.entries({
           Born: formatDate(r.dob) || '—',
           Color: r.color || '—',
@@ -238,7 +280,7 @@ export function Detail({
           v ? (
             <div key={k}>
               <dt className="caption mb-1">{k}</dt>
-              <dd className="wrap-anywhere">{v}</dd>
+              <dd className="wrap-anywhere max-sm:text-base">{v}</dd>
             </div>
           ) : null,
         )}
@@ -249,9 +291,15 @@ export function Detail({
           <h2 className="caption">Offspring</h2>
           <div className="mt-2 flex flex-wrap gap-3">
             {kin.map((a) => (
-              <button key={a.id} className="link" onClick={() => go(a.id)}>
+              <Link
+                key={a.id}
+                className="link max-sm:text-left"
+                to="/rabbits/$id"
+                params={recordParams(a.id)}
+                search
+              >
                 {label(a)}
-              </button>
+              </Link>
             ))}
           </div>
         </section>
