@@ -124,6 +124,40 @@ test.describe('touch workflows', () => {
     await expect(page.getByText('New addition')).toBeVisible()
   })
 
+  test('the first Export tap opens the menu even before the page scripts arrive', async ({
+    page,
+  }) => {
+    await page.getByRole('link', { name: /Poppy/ }).tap()
+    await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+    let resume!: () => void
+    const scripts = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() === 'script') await scripts
+      await route.continue()
+    })
+    const menu = page.getByRole('dialog', { name: 'Export Poppy' })
+    const pdf = menu.getByRole('button', { name: 'Download IAGARB PDF' })
+    try {
+      await page.reload({ waitUntil: 'commit' })
+      await page.getByRole('button', { name: 'Export', exact: true }).tap()
+      await expect(menu).toBeInViewport({ ratio: 1 })
+      await expect(pdf).toBeDisabled()
+      await menu.getByRole('button', { name: 'Close' }).tap()
+      await expect(menu).toBeHidden()
+      await page.getByRole('button', { name: 'Export', exact: true }).tap()
+      await expect(menu).toBeVisible()
+    } finally {
+      resume()
+    }
+    await expect(pdf).toBeEnabled()
+    const download = page.waitForEvent('download')
+    await pdf.tap()
+    expect((await download).suggestedFilename()).toContain('Poppy')
+    await expect(menu).toBeHidden()
+  })
+
   test('edit judging details and switch export formats on a phone', async ({ page }) => {
     await page.getByRole('link', { name: /Poppy/ }).tap()
     await page.getByRole('link', { name: 'Edit', exact: true }).tap()

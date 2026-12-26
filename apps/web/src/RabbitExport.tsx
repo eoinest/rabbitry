@@ -44,6 +44,12 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
   const [cycle, setCycle] = useState(false)
   const name = label(rabbit)
 
+  function closeExport() {
+    const panel = dialog.current
+    if (panel?.open) panel.close()
+    else panel?.hidePopover?.()
+  }
+
   async function downloadPdf() {
     if (downloading) return
     setDownloading(true)
@@ -54,7 +60,7 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
       if (!prepared) throw new Error('Rabbit not found.')
       await downloadPedigreePdf(prepared.pedigree)
       if (prepared.cycle) setCycle(true)
-      else dialog.current?.close()
+      else closeExport()
     } catch (e) {
       setPdfError(e instanceof Error ? e.message : 'Could not create this PDF.')
     } finally {
@@ -85,8 +91,11 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
         aria-label="Export"
         title="Export"
         aria-haspopup="dialog"
-        disabled={!hydrated}
-        onClick={() => {
+        popoverTarget="rabbit-export"
+        popoverTargetAction="show"
+        onClick={(event) => {
+          // The native popover handles early taps. Once interactive, keep focus inside the modal.
+          event.preventDefault()
           setQr(null)
           setCycle(false)
           setPdfError('')
@@ -95,7 +104,13 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
       >
         <Share size={19} />
       </button>
-      <dialog ref={dialog} aria-labelledby="rabbit-export-title" className="wrap-anywhere">
+      <dialog
+        id="rabbit-export"
+        popover="auto"
+        ref={dialog}
+        aria-labelledby="rabbit-export-title"
+        className="wrap-anywhere"
+      >
         <div className="mb-3 flex items-center gap-2">
           {qr && (
             <button
@@ -113,7 +128,9 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
           <button
             className="soft -mr-2 shrink-0"
             aria-label="Close"
-            onClick={() => dialog.current?.close()}
+            popoverTarget="rabbit-export"
+            popoverTargetAction="hide"
+            onClick={closeExport}
           >
             <X size={18} />
           </button>
@@ -123,13 +140,17 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
             <button
               className="action min-h-12"
               aria-label="Download IAGARB PDF"
-              disabled={downloading}
+              disabled={!hydrated || downloading}
               onClick={downloadPdf}
             >
               <FileText size={18} /> IAGARB PDF
               <Download className="ml-auto text-neutral-500" size={16} />
             </button>
-            <button className="action min-h-12" disabled={downloading} onClick={showQr}>
+            <button
+              className="action min-h-12"
+              disabled={!hydrated || downloading}
+              onClick={showQr}
+            >
               <QrCode size={18} /> QR code
               <ChevronRight className="ml-auto text-neutral-400" size={16} />
             </button>
