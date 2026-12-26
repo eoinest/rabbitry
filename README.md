@@ -47,6 +47,8 @@ pnpm exec playwright install chromium
 pnpm exec playwright test
 ```
 
+Run `pnpm lint:greebling` to check for decorative subtitles. The same rule runs in `pnpm lint` and `pnpm check`. It flags static text directly after JSX headings. Let the heading lead straight to the content or actions. Keep necessary instructions near the relevant control.
+
 Set `RABBITRY_XML` to an absolute path outside the repository to include an optional local XML round-trip test. Keep real data and credentials out of commits.
 
 ## Project structure
@@ -56,6 +58,7 @@ Set `RABBITRY_XML` to an absolute path outside the repository to include an opti
 - `packages/core` handles records, import, export and review.
 - `packages/db` contains the Prisma schema, migrations and PostgreSQL store.
 - `packages/iagarb` contains the pedigree and PDF tools.
+- `packages/lints` contains Rabbitry’s custom Oxlint rules and their tests.
 - `api` adapts the server for Vercel. The deployment root is the repository root.
 
 The pedigree editor, CSV parser and PDF renderer adapt [eoinest/iagarb-pedigree](https://github.com/eoinest/iagarb-pedigree/tree/d69be17bf043496cc98a473e5af01680f506815f) under its MIT license. The blank form is © IAGARB and excluded from the code license. Development and production builds retrieve the pinned form and verify its checksum.

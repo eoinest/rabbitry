@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["@rabbitry/lints"],
+  "rules": {
+    "rabbitry/no-greebling": "error"
+  }
+}

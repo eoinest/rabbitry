@@ -1,0 +1,12 @@
+{
+  "name": "@rabbitry/lints",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "oxlint": "latest"
+  }
+}

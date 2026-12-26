@@ -11,11 +11,13 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
+    "lint:greebling": "oxlint -A all -D rabbitry/no-greebling apps/web/src",
     "fmt": "oxfmt",
     "check": "pnpm lint && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@playwright/test": "latest",
+    "@rabbitry/lints": "workspace:*",
     "@types/node": "^24",
     "oxfmt": "latest",
     "oxlint": "latest",

@@ -149,9 +149,6 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
         ) : empty ? (
           <section className="mx-auto flex min-h-[60dvh] max-w-md flex-col items-center justify-center text-center">
             <h1 className="text-3xl font-semibold tracking-tight">Your rabbitry</h1>
-            <p className="mt-3 text-sm text-neutral-500">
-              Keep pedigrees, litters and wool records together.
-            </p>
             <div className="mt-7 flex items-center gap-2">
               <button
                 className="btn"
