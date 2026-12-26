@@ -147,22 +147,19 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
             back={() => home()}
           />
         ) : empty ? (
-          <section className="mx-auto flex min-h-[60dvh] max-w-md flex-col items-center justify-center text-center">
-            <h1 className="text-3xl font-semibold tracking-tight">Your rabbitry</h1>
-            <div className="mt-7 flex items-center gap-2">
-              <button
-                className="btn"
-                onClick={() => {
-                  setKind('rabbits')
-                  open('')
-                }}
-              >
-                <Plus size={16} />
-                Add rabbit
-              </button>
-              {menu(true)}
-            </div>
-          </section>
+          <div className="flex min-h-[60dvh] flex-wrap content-center items-center justify-center gap-2">
+            <button
+              className="btn"
+              onClick={() => {
+                setKind('rabbits')
+                open('')
+              }}
+            >
+              <Plus size={16} />
+              Add rabbit
+            </button>
+            {menu(true)}
+          </div>
         ) : (
           <Records key={kind} herd={herd} kind={kind} open={open} issues={issues} />
         )}

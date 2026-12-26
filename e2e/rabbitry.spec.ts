@@ -1,6 +1,13 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { importTestHerd } from './importTestHerd'
 const base = process.env.RABBITRY_URL || 'http://localhost:5173'
+
+async function expectEmptyHerd(page: Page) {
+  const main = page.getByRole('main')
+  await expect(main.getByRole('button')).toHaveText(['Add rabbit', 'Import file'])
+  await expect(main.getByRole('heading')).toHaveCount(0)
+}
+
 test('welcome screens omit the demo and only link to the source when signed out', async ({
   page,
 }) => {
@@ -10,6 +17,7 @@ test('welcome screens omit the demo and only link to the source when signed out'
   await expect(page.getByRole('link', { name: /Sign in/ })).toBeVisible()
   const source = page.getByRole('link', { name: 'Free and open source' })
   await expect(source).toBeVisible()
+  await expectEmptyHerd(page)
   await expect(page.getByText('Saved in this browser only')).toHaveCount(0)
   const sample = page.getByRole('button', { name: 'Try a sample herd' })
   await expect(sample).toHaveCount(0)
@@ -22,8 +30,7 @@ test('welcome screens omit the demo and only link to the source when signed out'
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   await expect(source).toHaveCount(0)
   await expect(sample).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Add rabbit' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Import file' })).toBeVisible()
+  await expectEmptyHerd(page)
 })
 
 test('import a herd, download a pedigree PDF and reload the saved records', async ({ page }) => {
@@ -58,9 +65,9 @@ test('local record persists and can be deleted', async ({ page }) => {
   await page.getByText('Edit', { exact: true }).click()
   await page.getByRole('button', { name: 'Delete rabbit' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete rabbit' }).click()
-  await expect(page.getByRole('heading', { name: 'Your rabbitry' })).toBeVisible()
+  await expectEmptyHerd(page)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Your rabbitry' })).toBeVisible()
+  await expectEmptyHerd(page)
 })
 
 test('import, review, search, and re-export Rabbit Register XML', async ({ page }) => {
