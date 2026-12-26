@@ -124,11 +124,32 @@ test.describe('touch workflows', () => {
     await expect(page.getByText('New addition')).toBeVisible()
   })
 
+  test('edit judging details and switch export formats on a phone', async ({ page }) => {
+    await page.getByRole('link', { name: /Poppy/ }).tap()
+    await page.getByRole('link', { name: 'Edit', exact: true }).tap()
+    await page.getByText('Judging', { exact: true }).tap()
+    await page.getByLabel('Location').fill('Salem')
+    await page.getByLabel('Age at judging').fill('8 months')
+    await page.getByLabel('Comments').fill('Excellent texture')
+    expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(320)
+    await page.getByRole('button', { name: 'Save' }).tap()
+    await page.getByRole('group', { name: 'Judging' }).locator('summary').tap()
+    await expect(page.getByText('Salem')).toBeVisible()
+    await page.getByRole('button', { name: 'Export', exact: true }).tap()
+    await page.getByRole('button', { name: 'QR code' }).tap()
+    await page.getByRole('button', { name: 'Back to export options' }).tap()
+    await page.getByRole('link', { name: 'IAGARB PDF' }).tap()
+    await page.getByText('Judging', { exact: true }).tap()
+    await expect(page.getByLabel('Location')).toHaveValue('Salem')
+    await expect(page.getByLabel('Age at judging')).toHaveValue('8 months')
+  })
+
   test('edit ancestors in place, revert and download without changing the herd', async ({
     page,
   }) => {
     await page.getByRole('link', { name: /Poppy/ }).tap()
-    await page.getByRole('link', { name: 'Pedigree' }).tap()
+    await page.getByRole('button', { name: 'Export', exact: true }).tap()
+    await page.getByRole('link', { name: 'IAGARB PDF' }).tap()
     const dam = page.getByRole('group', { name: 'Dam', exact: true })
     await dam.getByText('Maple', { exact: true }).tap()
     const name = dam.getByLabel('Name', { exact: true })

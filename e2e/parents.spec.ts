@@ -24,7 +24,8 @@ test('choose a parent by tattoo or enter text, then replace and clear the values
   await expect(page.getByRole('heading', { name: 'Iris' })).toBeVisible()
   await page.reload()
   const parents = page.locator('dl')
-  await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute('href', '/rabbits/4')
+  const owner = new URL(page.url()).pathname.split('/')[1]
+  await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute('href', `/${owner}/4`)
   await expect(parents).toContainText("Hill Farm's Doe (unregistered)")
 
   await edit.click()

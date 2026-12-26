@@ -155,3 +155,11 @@ it('preserves journal entries when the last animal is deleted', () => {
   expect(importXml(out).rabbits).toEqual([])
   expect(() => importXml('<ExportedData><Animals><Bad/></Animals></ExportedData>')).toThrow()
 })
+
+it('keeps judging information in Rabbitry XML and CSV exports', () => {
+  const herd = importXml(xml)
+  const judging = { judge: 'Finch', evaluationDate: '2026-05-07', comments: 'Even & dense' }
+  herd.rabbits[0]!.judging = judging
+  expect(importXml(exportXml(herd)).rabbits[0]?.judging).toEqual(judging)
+  expect(importCsv(exportCsv(herd)).rabbits[0]?.judging).toEqual(judging)
+})

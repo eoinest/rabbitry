@@ -1,7 +1,13 @@
 import { Link, useHydrated } from '@tanstack/react-router'
 import { rabbitTarget } from './paths'
 import { useRegister } from './Register'
-import { ANCESTOR_SLOTS, buildPedigree, emptyAncestor, type Pedigree } from '@pedigree/iagarb'
+import {
+  ANCESTOR_SLOTS,
+  buildPedigree,
+  emptyAncestor,
+  formatDate,
+  type Pedigree,
+} from '@pedigree/iagarb'
 import type { Herd } from '@rabbitry/core/model'
 import { ArrowLeft, Download, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -34,6 +40,15 @@ export function prepare(herd: Herd, id: string) {
   // Compare IDs within each branch so shared ancestors across branches are retained.
   const source = new Map(herd.rabbits.map((r) => [r.id, r]))
   const base = buildPedigree(rabbits, id)
+  if (subject.judging) {
+    const { evaluationDate, shearingDate } = subject.judging
+    base.judging = {
+      ...base.judging,
+      ...subject.judging,
+      evaluationDate: formatDate(evaluationDate ?? ''),
+      shearingDate: formatDate(shearingDate ?? ''),
+    }
+  }
   let cycle = false
   ANCESTOR_SLOTS.forEach(({ key }, index) => {
     let current = subject

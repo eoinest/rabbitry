@@ -2,7 +2,7 @@
 
 [Open Rabbitry](https://rabbitry-five.vercel.app) · [MIT license](LICENSE)
 
-A free, open-source register for rabbit breeders. Select a rabbit and choose **Pedigree** to prepare an editable three-generation IAGARB PDF. Edits in the print preview apply only to the PDF.
+A free, open-source register for rabbit breeders. Open a rabbit and choose **Export → IAGARB PDF** to prepare an editable three-generation pedigree.
 
 ## Everyday use
 
@@ -13,9 +13,13 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
 - Choose **Import file** on the empty screen or use the arrow menu above the list. Confirm the counts before replacing a herd.
 
+## Judging
+
+Expand **Judging** on a rabbit’s page to add or review the judge, dates, location, comments and IAGARB points. Each rabbit has one saved evaluation. The IAGARB preview starts with these values. Edits made in the preview apply only to that PDF.
+
 ## Cage labels
 
-Sign in, open a rabbit and choose **QR code → Download PNG**. The printable label includes the rabbit’s name. Scanning the code opens `/<userId>/<rabbitId>` and prompts you to sign in if needed, then returns to the rabbit. Only the owning account can open the record. The code omits search terms and filters.
+Sign in, open a rabbit and choose **Export → QR code → Download PNG**. The printable label includes the rabbit’s name. Scanning the code opens `/<userId>/<rabbitId>` and prompts you to sign in if needed, then returns to the rabbit. Only the owning account can open the record. The code omits search terms and filters.
 
 Check your labels after replacing the herd because an imported file may assign the same IDs to different rabbits.
 

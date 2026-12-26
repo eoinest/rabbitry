@@ -17,6 +17,7 @@ test('a cage label opens the matching private rabbit after sign-in on another de
   await page.getByRole('link', { name: /Poppy/ }).click()
   await expect(page).toHaveURL(/\/[a-f0-9]{32}\/5\?q=FL05$/)
   const { origin, pathname } = new URL(page.url())
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   await page.getByRole('button', { name: 'QR code' }).click()
   const dialog = page.getByRole('dialog', { name: 'QR code for Poppy' })
   const image = dialog.getByRole('img', { name: 'Poppy cage label' })
@@ -52,6 +53,7 @@ test('a cage label opens the matching private rabbit after sign-in on another de
     expect(new URL((await login).url()).searchParams.get('returnTo')).toBe(pathname)
     await expect(phone).toHaveURL(code!.data)
     await expect(phone.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+    await phone.getByRole('button', { name: 'Export', exact: true }).tap()
     await phone.getByRole('button', { name: 'QR code' }).tap()
     await expect(phone.getByRole('link', { name: 'Download PNG' })).toBeInViewport()
     expect(await phone.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(
