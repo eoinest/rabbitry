@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import { useHydrated, useRouter } from '@tanstack/react-router'
-import { ArrowLeft, ChevronRight, Download, FileText, QrCode, Share, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Download, QrCode, Share, X } from 'lucide-react'
 import { label, type Animal } from '@rabbitry/core/model'
 import { rabbitTarget } from './paths'
 import { preparePedigree } from './lib/pedigree'
-import { downloadPedigreePdf } from './lib/pdf'
+import { downloadPedigreePdf, type PdfFormat } from './lib/pdf'
+import { PedigreePreview } from './components/PedigreePreview'
+import { formatGender } from '@pedigree/iagarb'
 import { useRegister } from './Register'
 
 async function cageLabel(url: string, name: string) {
@@ -50,7 +52,7 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
     else panel?.hidePopover?.()
   }
 
-  async function downloadPdf() {
+  async function downloadPdf(format: PdfFormat) {
     if (downloading) return
     setDownloading(true)
     setCycle(false)
@@ -58,7 +60,7 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
     try {
       const prepared = preparePedigree(herd, rabbit.id)
       if (!prepared) throw new Error('Rabbit not found.')
-      await downloadPedigreePdf(prepared.pedigree)
+      await downloadPedigreePdf(prepared.pedigree, format)
       if (prepared.cycle) setCycle(true)
       else closeExport()
     } catch (e) {
@@ -137,15 +139,27 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
         </div>
         {!qr ? (
           <>
-            <button
-              className="action min-h-12"
-              aria-label="Download IAGARB PDF"
-              disabled={!hydrated || downloading}
-              onClick={downloadPdf}
-            >
-              <FileText size={18} /> IAGARB PDF
-              <Download className="ml-auto text-neutral-500" size={16} />
-            </button>
+            {(['IAGARB', 'Horizontal tree'] as const).map((format) => (
+              <button
+                key={format}
+                className="action gap-4 py-3"
+                aria-label={`Download ${format} PDF`}
+                disabled={!hydrated || downloading}
+                onClick={() => downloadPdf(format)}
+              >
+                <PedigreePreview format={format} gender={formatGender(rabbit.sex)} />
+                <span className="flex-1 font-medium">
+                  {format} PDF
+                  <span className="mt-0.5 block text-xs font-normal text-neutral-500">
+                    {format === 'IAGARB'
+                      ? 'Judging, points and wool'
+                      : 'Three generations in color'}
+                  </span>
+                </span>
+                <Download className="shrink-0 text-neutral-500" size={16} />
+              </button>
+            ))}
+            <hr className="my-2 border-neutral-100" />
             <button
               className="action min-h-12"
               disabled={!hydrated || downloading}

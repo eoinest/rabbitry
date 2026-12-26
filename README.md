@@ -2,7 +2,7 @@
 
 [Open Rabbitry](https://rabbitry-five.vercel.app) · [MIT license](LICENSE)
 
-A free, open-source register for rabbit breeders. Open a rabbit and choose **Export → IAGARB PDF** to download a three-generation pedigree directly.
+A free, open-source register for rabbit breeders. Open a rabbit and choose **Export** to download a three-generation pedigree as a **Horizontal tree PDF** or **IAGARB PDF**.
 
 ## Everyday use
 
@@ -36,7 +36,8 @@ Sign in with Google to use Rabbitry. Each account has its own versioned herd in 
 | Rabbitry JSON       | Full backup for restoring in Rabbitry                                                                        |
 | Rabbit Register XML | Rabbits, litters and wool, with the source XML preserved for additional fields, contacts and journal entries |
 | Kintraks CSV        | Rabbits, including parent references and pedigree fields, for use with the standalone pedigree tool          |
-| IAGARB PDF          | Printable pedigree for one rabbit                                                                            |
+| Horizontal tree PDF | Color-coded pedigree with parents, grandparents and great-grandparents on one landscape page                 |
+| IAGARB PDF          | Pedigree and performance history with judging, points and wool records                                       |
 
 Keep the original export. XML preserves source information the editor doesn't display and can include private contacts and notes. Missing source fields cannot be recovered. Negative wool IDs are not assumed to match positive rabbit IDs. New fields may use Rabbitry-specific XML tags. Compatibility with re-import into the Windows program has not been verified.
 
@@ -78,3 +79,5 @@ Set `RABBITRY_XML` to an absolute path outside the repository to include an opti
 - Vercel builds from the repository root. Nitro emits the server function and static assets together.
 
 The pedigree builder, CSV parser and PDF renderer adapt [eoinest/iagarb-pedigree](https://github.com/eoinest/iagarb-pedigree/tree/d69be17bf043496cc98a473e5af01680f506815f) under its MIT license. The blank form is © IAGARB and excluded from the code license. Development and production builds retrieve the pinned form and verify its checksum.
+
+The horizontal tree embeds [Inter](https://rsms.me/inter/) under the [SIL Open Font License](apps/web/public/inter-license.txt).

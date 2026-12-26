@@ -6,7 +6,34 @@ function rabbit(id: string, name: string, sireId = '', damId = '') {
   return { ...newAnimal(id), tattoo: id, name, sireId, damId }
 }
 
-describe('Preparing an IAGARB pedigree', () => {
+describe('Preparing a pedigree', () => {
+  it('uses the linked rabbit’s tree details even when parent names match', () => {
+    const herd = {
+      ...emptyHerd(),
+      rabbits: [
+        { ...rabbit('1', 'Kit', '2'), sex: 'female' as const, breed: 'Satin', weight: '1250' },
+        {
+          ...rabbit('2', 'Ash'),
+          color: 'Blue',
+          weight: '2900',
+          dob: '2022-03-24',
+          registration: 'A23',
+        },
+        { ...rabbit('3', 'Ash'), color: 'White', weight: '3200' },
+      ],
+    }
+    const { pedigree } = preparePedigree(herd, '1')!
+    expect(pedigree.rabbit).toMatchObject({ gender: 'Doe', breed: 'Satin', weight: '1250' })
+    expect(pedigree.ancestors[0]).toMatchObject({
+      name: 'Ash',
+      tattoo: '2',
+      color: 'Blue',
+      weight: '2900',
+      dob: '03/24/2022',
+      registration: 'A23',
+    })
+    expect(pedigree.ancestors[1]).toMatchObject({ name: '', registration: '', weight: '' })
+  })
   it('uses the saved evaluation and points for the downloaded pedigree', () => {
     const subject = {
       ...rabbit('1', 'Poppy'),

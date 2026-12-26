@@ -12,6 +12,8 @@ export interface Rabbit {
   sex: 'male' | 'female' | ''
   dob: string
   tattoo: string
+  weight?: string
+  registration?: string
   breeder: string
   owner: string
   address: string
@@ -23,11 +25,18 @@ export interface Rabbit {
   points: Points
 }
 
-/** A pedigree line in the "Pedigree and performance history" table. */
-export interface Ancestor {
+export interface PedigreeRabbit {
   name: string
   tattoo: string
   breeder: string
+  breed: string
+  color: string
+  dob: string
+  weight: string
+  registration: string
+}
+
+export interface Ancestor extends PedigreeRabbit {
   gwAw: string
   points: Points
 }
@@ -51,16 +60,11 @@ export const ANCESTOR_SLOTS = [
 
 export type WoolRow = [first: string, second: string, third: string, total: string]
 
-/** Everything printed on an IAGARB pedigree. Plain data: safe to edit, serialize, store. */
+/** Shared data for the horizontal tree and IAGARB form. */
 export interface Pedigree {
   secretary: string
-  rabbit: {
-    name: string
-    color: string
-    tattoo: string
+  rabbit: PedigreeRabbit & {
     gender: string
-    dob: string
-    breeder: string
     address: string
     signature: string
   }
@@ -101,6 +105,11 @@ export const emptyAncestor = (): Ancestor => ({
   name: '',
   tattoo: '',
   breeder: '',
+  breed: '',
+  color: '',
+  dob: '',
+  weight: '',
+  registration: '',
   gwAw: '',
   points: emptyPoints(),
 })

@@ -28,12 +28,23 @@ export function createLookup(rabbits: Rabbit[]) {
   }
 }
 
-function toAncestor(r: Rabbit | undefined, fallbackName = ''): Ancestor {
-  if (!r) return { ...emptyAncestor(), name: fallbackName }
+function pedigreeRabbit(r: Rabbit) {
   return {
     name: r.name,
     tattoo: r.tattoo,
     breeder: r.breeder,
+    breed: r.breed,
+    color: r.color,
+    dob: formatDate(r.dob),
+    weight: r.weight ?? '',
+    registration: r.registration ?? '',
+  }
+}
+
+function toAncestor(r: Rabbit | undefined, fallbackName = ''): Ancestor {
+  if (!r) return { ...emptyAncestor(), name: fallbackName }
+  return {
+    ...pedigreeRabbit(r),
     gwAw: r.gwAw,
     points: { ...r.points },
   }
@@ -84,7 +95,7 @@ export function setAncestor(
   }
 }
 
-/** Build a three-generation IAGARB pedigree for `rabbitId` from a KinTrack herd. */
+/** Build a three-generation pedigree for `rabbitId` from a KinTrack herd. */
 export function buildPedigree(rabbits: Rabbit[], rabbitId: string): Pedigree {
   const lookup = createLookup(rabbits)
   const subject = lookup.byId.get(rabbitId)
@@ -95,12 +106,8 @@ export function buildPedigree(rabbits: Rabbit[], rabbitId: string): Pedigree {
   return {
     secretary: '',
     rabbit: {
-      name: subject.name,
-      color: subject.color,
-      tattoo: subject.tattoo,
+      ...pedigreeRabbit(subject),
       gender: formatGender(subject.sex),
-      dob: formatDate(subject.dob),
-      breeder: subject.breeder,
       address: subject.address,
       signature: '',
     },

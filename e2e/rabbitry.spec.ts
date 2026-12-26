@@ -85,22 +85,39 @@ test('an expired session returns to sign-in on save', async ({ page }) => {
   await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
 })
 
-test('import a herd, download a pedigree PDF and reload the saved records', async ({ page }) => {
+test('import a herd, download both pedigree PDFs and reload the saved records', async ({
+  page,
+}) => {
   await signIn(page)
   await importTestHerd(page)
   await page.getByRole('link', { name: /Poppy/ }).click()
   await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const rabbitUrl = page.url()
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'IAGARB PDF' }).click()
-  const file = await download
-  expect(file.suggestedFilename()).toContain('IAGARB.pdf')
-  const stream = await file.createReadStream()
-  const chunks = []
-  for await (const chunk of stream) chunks.push(chunk)
-  expect(Buffer.concat(chunks).toString('ascii', 0, 5)).toBe('%PDF-')
-  await expect(page.getByRole('dialog')).toBeHidden()
+  const open = page.getByRole('button', { name: 'Export', exact: true })
+  const chooser = page.getByRole('dialog', { name: 'Export Poppy' })
+  await open.click()
+  await page.keyboard.press('Escape')
+  await expect(chooser).toBeHidden()
+  await expect(open).toBeFocused()
+
+  const templates: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/iagarb-template.pdf')) templates.push(request.url())
+  })
+  for (const format of ['Horizontal tree', 'IAGARB']) {
+    await open.click()
+    const download = page.waitForEvent('download')
+    await chooser.getByRole('button', { name: `Download ${format} PDF` }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toBe(`Poppy – ${format}.pdf`)
+    const stream = await file.createReadStream()
+    const chunks = []
+    for await (const chunk of stream) chunks.push(chunk)
+    expect(Buffer.concat(chunks).toString('ascii', 0, 5)).toBe('%PDF-')
+    expect(templates).toHaveLength(format === 'IAGARB' ? 1 : 0)
+    await expect(chooser).toBeHidden()
+    await expect(open).toBeFocused()
+  }
   await expect(page).toHaveURL(rabbitUrl)
   await page.reload()
   await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
