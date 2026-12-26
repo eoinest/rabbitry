@@ -40,7 +40,10 @@ export function createApp({ origin, login, store, production }: Config) {
   })
   app.get('/api/session', async (req, res) => {
     const user = await identity(req)
-    res.json({ configured: !!login, user: user && { name: user.name, email: user.email } })
+    res.json({
+      configured: !!login,
+      user: user && { name: user.name, email: user.email, picture: user.picture },
+    })
   })
   app.get('/api/login', async (_, res) => {
     if (!login) return res.status(503).send('Google sign-in is unavailable.')

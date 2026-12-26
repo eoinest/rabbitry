@@ -1,8 +1,8 @@
-import { Prisma, PrismaClient } from '@prisma/client'
+import { Prisma, PrismaClient, type Session } from '@prisma/client'
 
 const client = new PrismaClient()
 
-export type Identity = { ownerId: string; email: string; name: string }
+export type Identity = Pick<Session, 'ownerId' | 'email' | 'name' | 'picture'>
 export type Snapshot = Prisma.InputJsonObject
 
 export const store = {
@@ -16,7 +16,7 @@ export const store = {
   async session(tokenHash: string): Promise<Identity | null> {
     return client.session.findFirst({
       where: { tokenHash, expiresAt: { gt: new Date() } },
-      select: { ownerId: true, name: true, email: true },
+      select: { ownerId: true, name: true, email: true, picture: true },
     })
   },
 

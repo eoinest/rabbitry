@@ -20,6 +20,7 @@ model Session {
   ownerId   String
   name      String
   email     String
+  picture   String?
   expiresAt DateTime
 
   @@index([expiresAt])

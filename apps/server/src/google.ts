@@ -20,7 +20,12 @@ export function googleLogin(origin: string, clientId: string, secret: string) {
       const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: clientId })
       const user = ticket.getPayload()
       if (!user?.sub || !user.email || !user.email_verified) throw new Error('Unverified identity')
-      return { ownerId: user.sub, name: user.name || user.email, email: user.email }
+      return {
+        ownerId: user.sub,
+        name: user.name || user.email,
+        email: user.email,
+        picture: user.picture?.startsWith('https://') ? user.picture : null,
+      }
     },
   }
 }

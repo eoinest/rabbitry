@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useState, useMemo } from 'react'
-import { Plus } from 'lucide-react'
+import { LogOut, Plus } from 'lucide-react'
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { review } from '@rabbitry/core/review'
 import { Editor } from './Editor'
@@ -9,6 +9,31 @@ import { Records, Detail, sections } from './Records'
 import { DataMenu } from './DataMenu'
 import { openStore, save, logout, type Session, type Snapshot } from './store'
 import './styles.css'
+
+function UserIcon({ user }: { user: NonNullable<Session['user']> }) {
+  const [failed, setFailed] = useState(false)
+  const name = user.name.trim() || user.email
+  return (
+    <span
+      className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-100 text-sm font-medium text-neutral-700"
+      role="img"
+      aria-label={name}
+      title={user.email}
+    >
+      {user.picture && !failed ? (
+        <img
+          src={user.picture}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="size-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        Array.from(name)[0]?.toUpperCase()
+      )}
+    </span>
+  )
+}
 
 function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
   const [saved, setSaved] = useState(snapshot)
@@ -88,10 +113,11 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
           )}
           <div className="ml-auto flex items-center gap-1">
             {!empty && page !== 'edit' && menu(false)}
+            {session.user && <UserIcon user={session.user} />}
             {session.user ? (
               <button
-                className="soft px-2!"
-                title={session.user.email}
+                className="soft w-10 px-2 sm:w-auto"
+                title="Sign out"
                 onClick={async () => {
                   try {
                     await logout()
@@ -101,7 +127,8 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
                   }
                 }}
               >
-                Sign out
+                <LogOut className="sm:hidden" size={17} aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">Sign out</span>
               </button>
             ) : session.configured ? (
               <a className="soft" href="/api/login">

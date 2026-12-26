@@ -28,6 +28,7 @@ test('welcome screens omit the demo and only link to the source when signed out'
   )
   await page.reload()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(page.getByRole('img', { name: user.name })).toHaveText('S')
   await expect(source).toHaveCount(0)
   await expect(sample).toHaveCount(0)
   await expectEmptyHerd(page)

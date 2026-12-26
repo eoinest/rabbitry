@@ -5,7 +5,12 @@ import type { Identity, store } from '@rabbitry/db'
 import { createApp } from './app'
 
 const origin = 'https://rabbitry.example'
-const user = { ownerId: 'verified-subject', name: 'Finch', email: 'finch@example.com' }
+const user = {
+  ownerId: 'verified-subject',
+  name: 'Finch',
+  email: 'finch@example.com',
+  picture: 'https://lh3.googleusercontent.com/a/finch',
+}
 const data = { rabbits: [], litters: [], wool: [] }
 const login = {
   async begin(state: string) {
@@ -79,6 +84,10 @@ test('Google handshake, session ownership, conflict checks and logout', async (t
   assert.match(session, /Secure/)
   const cookie = session.split(';')[0]
   const headers = { origin, cookie, 'content-type': 'application/json' }
+  assert.deepEqual(await (await api('session', { headers })).json(), {
+    configured: true,
+    user: { name: user.name, email: user.email, picture: user.picture },
+  })
   const put = (payload: unknown, source = origin) =>
     api('herd', {
       method: 'PUT',

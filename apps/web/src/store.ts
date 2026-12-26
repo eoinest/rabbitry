@@ -1,7 +1,10 @@
 import { get, update } from 'idb-keyval'
 import { emptyHerd, type Herd } from '@rabbitry/core/model'
 
-export type Session = { configured: boolean; user: null | { name: string; email: string } }
+export type Session = {
+  configured: boolean
+  user: null | { name: string; email: string; picture: string | null }
+}
 export type Snapshot = { version: number; data: Herd }
 const seeded = import.meta.env.DEV && import.meta.env.MODE === 'seeded'
 const key = seeded ? 'rabbitry:dev:herd:v1' : 'rabbitry:herd:v1'
