@@ -4,9 +4,9 @@ import { ANCESTOR_SLOTS, type Pedigree, type PedigreeRabbit } from './types'
 
 const margin = 22
 const columnGap = 12
-const buck = { band: rgb(0.46, 0.83, 0.86), fill: rgb(0.88, 0.97, 0.98) }
-const doe = { band: rgb(1, 0.66, 0.81), fill: rgb(1, 0.92, 0.96) }
-const neutral = { band: rgb(0.84, 0.86, 0.88), fill: rgb(0.96, 0.97, 0.98) }
+const buck = { border: rgb(0.46, 0.83, 0.86), fill: rgb(0.88, 0.97, 0.98) }
+const doe = { border: rgb(1, 0.66, 0.81), fill: rgb(1, 0.92, 0.96) }
+const neutral = { border: rgb(0.84, 0.86, 0.88), fill: rgb(0.96, 0.97, 0.98) }
 const ink = grayscale(0.09)
 const muted = grayscale(0.35)
 const rule = grayscale(0.78)
@@ -85,24 +85,19 @@ export async function renderTreePdf(
       x,
       y: y + height,
       color: colors.fill,
-      borderColor: colors.band,
+      borderColor: colors.border,
       borderWidth: 0.6,
     })
-    const badge = semibold.widthOfTextAtSize(relation, 7) + 11
-    const badgeX = x + width - badge - 6
-    page.drawSvgPath(roundedRect(badge, 13, 6.5), {
-      x: badgeX,
-      y: y + height - 4,
-      color: colors.band,
-    })
+    const relationWidth = semibold.widthOfTextAtSize(relation, 7)
+    const headerY = y + height - 14
     page.drawText(relation, {
-      x: badgeX + 5.5,
-      y: y + height - 13,
+      x: x + width - 8 - relationWidth,
+      y: headerY,
       font: semibold,
       size: 7,
-      color: ink,
+      color: muted,
     })
-    text(r.name, x + 8, y + height - 14, width - badge - 19, semibold, 10.5)
+    text(r.name, x + 8, headerY, width - relationWidth - 22, semibold, 10.5)
 
     function field(label: string, value: string, line: number, second = false) {
       const left = x + (second ? 99 : 8)
