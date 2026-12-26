@@ -14,6 +14,10 @@ const user = {
 const id = '5ea837713e61d9db035105e53d5a586b'
 const data = { rabbits: [], litters: [], wool: [] }
 const login = {
+  async photo(picture: string) {
+    assert.equal(picture, user.picture)
+    return new Response('photo', { headers: { 'Content-Type': 'image/jpeg' } })
+  },
   async begin(state: string) {
     return { url: 'https://accounts.example/?state=' + state, codeVerifier: 'proof' }
   },
@@ -61,6 +65,7 @@ test('missing sign-in configuration never grants server access', async () => {
   assert.equal((await initial()).snapshot, null)
   assert.deepEqual(await (await api('session')).json(), { configured: false, user: null })
   assert.equal((await api('herd')).status, 401)
+  assert.equal((await api('account-photo')).status, 401)
   assert.equal((await api('login')).status, 503)
   const headers = { origin, 'content-type': 'application/json' }
   assert.equal((await api('herd', { method: 'PUT', headers, body: '{}' })).status, 401)
@@ -82,6 +87,11 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
   assert.match(session, /Secure/)
   const cookie = session.split(';')[0]
   const headers = { origin, cookie, 'content-type': 'application/json' }
+  const photo = await api('account-photo?url=https://example.org/ignored', { headers })
+  assert.equal(photo.status, 200)
+  assert.equal(photo.headers.get('cache-control'), 'private, no-store')
+  assert.equal(photo.headers.get('content-type'), 'image/jpeg')
+  assert.equal(await photo.text(), 'photo')
   assert.deepEqual(await (await api('session', { headers })).json(), {
     configured: true,
     user: { id, name: user.name, email: user.email, picture: user.picture },
@@ -127,6 +137,7 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
     snapshot: { version: 1, data },
   })
   assert.equal((await api('logout', { method: 'POST', headers })).status, 204)
+  assert.equal((await api('account-photo', { headers })).status, 401)
   assert.equal((await api('herd', { headers })).status, 401)
 })
 

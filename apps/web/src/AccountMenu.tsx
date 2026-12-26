@@ -13,27 +13,37 @@ export function AccountMenu() {
   const trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
-  const [failedPhoto, setFailedPhoto] = useState(false)
+  const [fallback, setFallback] = useState<{ picture: string; src: string | null }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const name = user.name.trim() || user.email
-  const avatar =
-    user.picture && !failedPhoto ? (
-      <img
-        src={user.picture}
-        referrerPolicy="no-referrer"
-        alt=""
-        className="size-full object-cover"
-        ref={(image) => {
-          // A server-rendered image can fail before React attaches the error handler.
-          if (image?.complete && !image.naturalWidth) setFailedPhoto(true)
-        }}
-        onError={() => setFailedPhoto(true)}
-      />
-    ) : (
-      Array.from(name)[0]?.toUpperCase()
-    )
+  const photo = fallback?.picture === user.picture ? fallback.src : user.picture
+  function photoFailed() {
+    if (user.picture) {
+      // Both avatar images can fail together. Retry each source at most once.
+      setFallback({
+        picture: user.picture,
+        src: photo === user.picture ? '/api/account-photo' : null,
+      })
+    }
+  }
+  const avatar = photo ? (
+    <img
+      key={photo}
+      src={photo}
+      referrerPolicy="no-referrer"
+      alt=""
+      className="size-full object-cover"
+      ref={(image) => {
+        // A server-rendered image can fail before React attaches the error handler.
+        if (image?.complete && !image.naturalWidth) photoFailed()
+      }}
+      onError={photoFailed}
+    />
+  ) : (
+    Array.from(name)[0]?.toUpperCase()
+  )
 
   async function handleSignOut() {
     if (busy) return

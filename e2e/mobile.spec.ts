@@ -52,6 +52,24 @@ test('the account photo fits in the header and falls back to an initial', async 
   }
 })
 
+test('blocked Google photos recover in the header and account menu', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-test-google-photo': '1' })
+  await page.route('https://lh3.googleusercontent.com/**', (route) =>
+    route.fulfill({ status: 429 }),
+  )
+  await signIn(page)
+  const header = page.getByRole('img', { name: 'Sample' }).locator('img')
+  await expect(header).toHaveAttribute('src', '/api/account-photo')
+  await page.getByRole('button', { name: 'Account' }).click()
+  const menu = page.getByRole('dialog', { name: 'Account' }).locator('img')
+  for (const image of [header, menu]) {
+    await expect(image).toBeVisible()
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1)
+  }
+  await page.reload()
+  await expect(header).toHaveAttribute('src', '/api/account-photo')
+})
+
 test.describe('touch workflows', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true })
 

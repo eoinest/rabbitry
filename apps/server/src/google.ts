@@ -1,6 +1,28 @@
 import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library'
 import type { Identity } from '@rabbitry/db'
 
+export async function profilePicture(
+  user: { sub: string; picture?: string },
+  accessToken?: string | null,
+): Promise<string | null> {
+  if (user.picture?.startsWith('https://')) return user.picture
+  if (!accessToken) return null
+  // Google can omit the photo from the ID token even with the profile scope.
+  try {
+    const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: 'Bearer ' + accessToken },
+      redirect: 'error',
+      signal: AbortSignal.timeout(2000),
+    })
+    if (!response.ok) return null
+    const profile = await response.json()
+    if (profile.sub === user.sub && profile.picture?.startsWith('https://')) return profile.picture
+  } catch {
+    // An unavailable profile must never prevent sign-in.
+  }
+  return null
+}
+
 export function googleLogin(origin: string, clientId: string, secret: string) {
   const client = new OAuth2Client(clientId, secret, origin + '/api/callback')
   return {
@@ -24,8 +46,14 @@ export function googleLogin(origin: string, clientId: string, secret: string) {
         ownerId: user.sub,
         name: user.name || user.email,
         email: user.email,
-        picture: user.picture?.startsWith('https://') ? user.picture : null,
+        picture: await profilePicture(user, tokens.access_token),
       }
+    },
+    async photo(picture: string) {
+      if (!/^https:\/\/lh\d+\.googleusercontent\.com\//.test(picture)) return null
+      return fetch(picture, { redirect: 'error', signal: AbortSignal.timeout(4000) }).catch(
+        () => null,
+      )
     },
   }
 }

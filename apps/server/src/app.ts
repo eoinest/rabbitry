@@ -16,8 +16,8 @@ const lifetime = 60 * 60 * 24 * 14
 const limit = 10 * 1024 * 1024
 const tooLarge = Symbol('too large')
 
-async function readBody(req: Request) {
-  if (!req.body || !req.headers.get('content-type')?.startsWith('application/json')) return null
+async function readBytes(req: Request | Response, limit: number) {
+  if (!req.body) return null
   if (Number(req.headers.get('content-length')) > limit) return tooLarge
   const reader = req.body.getReader()
   const chunks: Uint8Array[] = []
@@ -32,8 +32,15 @@ async function readBody(req: Request) {
     }
     chunks.push(value)
   }
+  return Buffer.concat(chunks)
+}
+
+async function readBody(req: Request) {
+  if (!req.headers.get('content-type')?.startsWith('application/json')) return null
+  const bytes = await readBytes(req, limit)
+  if (!bytes || bytes === tooLarge) return bytes
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    return JSON.parse(bytes.toString('utf8'))
   } catch {
     return null
   }
@@ -136,6 +143,25 @@ export function createApp({ origin, login, store }: Config) {
       return json({ error: 'Unexpected origin.' }, 403)
 
     if (pathname === '/api/session' && method === 'GET') return json(session(await identity(req)))
+    if (pathname === '/api/account-photo' && method === 'GET') {
+      const user = await identity(req)
+      if (!user || !login) return new Response(null, { status: 401, headers })
+      const photo = user.picture && (await login.photo(user.picture))
+      if (!photo || !photo.ok) return new Response(null, { status: 404, headers })
+      const type = photo.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+      if (
+        !type ||
+        !['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(type)
+      )
+        return new Response(null, { status: 415, headers })
+      const bytes = await readBytes(photo, 512 * 1024)
+      if (!bytes || bytes === tooLarge) return new Response(null, { status: 502, headers })
+      headers.set('Content-Type', type)
+      headers.set('X-Content-Type-Options', 'nosniff')
+      headers.set('Cross-Origin-Resource-Policy', 'same-origin')
+      headers.set('Cache-Control', 'private, no-store')
+      return new Response(bytes, { headers })
+    }
     if (pathname === '/api/login' && method === 'GET') {
       if (!login) return new Response('Google sign-in is unavailable.', { status: 503, headers })
       const state = random()

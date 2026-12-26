@@ -20,8 +20,18 @@ export function runtime(request: Request) {
           ownerId: account || randomUUID(),
           name: 'Sample',
           email: 'sample@example.org',
-          picture: '/rabbit.svg?avatar=sample',
+          picture: request.headers.has('x-test-google-photo')
+            ? 'https://lh3.googleusercontent.com/a/sample=s96-c'
+            : '/rabbit.svg?avatar=sample',
         }
+      },
+      async photo(picture) {
+        if (picture !== 'https://lh3.googleusercontent.com/a/sample=s96-c') return null
+        const png = Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'base64',
+        )
+        return new Response(png, { headers: { 'Content-Type': 'image/png' } })
       },
     },
     store: {
