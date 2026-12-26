@@ -3,7 +3,8 @@ import { emptyHerd, type Herd } from '@rabbitry/core/model'
 
 export type Session = { configured: boolean; user: null | { name: string; email: string } }
 export type Snapshot = { version: number; data: Herd }
-const key = 'rabbitry:herd:v1'
+const seeded = import.meta.env.DEV && import.meta.env.MODE === 'seeded'
+const key = seeded ? 'rabbitry:dev:herd:v1' : 'rabbitry:herd:v1'
 const conflict = 'This herd changed in another tab. Reload before saving again.'
 
 async function request(url: string, body?: unknown) {
@@ -32,6 +33,10 @@ async function request(url: string, body?: unknown) {
 }
 export const logout = () => request('logout', {})
 export async function openStore() {
+  if (seeded) {
+    const { seed } = await import('../dev/seed')
+    return seed(await get<Snapshot>(key))
+  }
   const session: Session = await (await request('session')).json()
   const snapshot: Snapshot & { email?: string } = session.user
     ? await (await request('herd')).json()

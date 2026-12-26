@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/ensure-template.mjs && pnpm --parallel --filter @rabbitry/web --filter @rabbitry/server dev",
+    "dev:seed": "node scripts/ensure-template.mjs && pnpm --filter @rabbitry/web exec vite --mode seeded --host 127.0.0.1 --port 5174 --strictPort",
     "build": "node scripts/ensure-template.mjs && pnpm db:generate && pnpm typecheck && pnpm --filter @rabbitry/web build",
     "start": "pnpm --filter @rabbitry/server start",
     "db:generate": "pnpm --filter @rabbitry/db generate",

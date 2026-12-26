@@ -27,7 +27,9 @@ Keep the original export. XML preserves source information the editor doesn't di
 
 ## Development
 
-Use Node 24 and pnpm 10.33.0. Local mode needs no API keys.
+Use Node 24 and pnpm 10.33.0. For UI testing, run `pnpm install` and `pnpm dev:seed`, then open [the seeded app](http://127.0.0.1:5174/). It runs without a database or API keys. See the [development guide](docs/development.md) for resetting records and testing on a phone over Tailscale.
+
+To run the full app locally, use
 
 ```sh
 pnpm install
@@ -35,7 +37,7 @@ pnpm db:generate
 pnpm dev
 ```
 
-Open http://localhost:5173. To test with fictional records, use **Import file** in an empty, signed-out development browser and select [fern-lane.json](e2e/fixtures/fern-lane.json). Changes persist in that browser. Reimporting the fixture replaces the current herd.
+Open http://localhost:5173.
 
 For Google sign-in and Neon sync, follow the [server setup guide](apps/server/setup.md). The Google OAuth client must use the site's exact origin followed by `/api/callback`. Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
