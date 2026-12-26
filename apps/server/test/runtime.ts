@@ -1,4 +1,4 @@
-// Only loaded by the isolated Playwright dev server. Each login creates its own test owner.
+// Only loaded by the isolated Playwright dev server. A test can simulate signing into the same Google account on a second device.
 import { randomUUID } from 'node:crypto'
 import type { Identity, store } from '@rabbitry/db'
 import { createApp } from '../src/app'
@@ -7,7 +7,8 @@ const sessions = new Map<string, Identity>()
 const herds = new Map<string, NonNullable<Awaited<ReturnType<typeof store.read>>>>()
 const origin = 'http://127.0.0.1:5197'
 
-export function runtime() {
+export function runtime(request: Request) {
+  const account = request.headers.get('x-test-account')
   return createApp({
     origin,
     login: {
@@ -16,7 +17,7 @@ export function runtime() {
       },
       async finish() {
         return {
-          ownerId: randomUUID(),
+          ownerId: account || randomUUID(),
           name: 'Sample',
           email: 'sample@example.org',
           picture: '/rabbit.svg?avatar=sample',

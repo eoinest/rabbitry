@@ -20,7 +20,7 @@ test('the server requires sign-in before showing the register or a record URL', 
     expect(html).not.toContain('Add rabbit')
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
       'href',
-      '/api/login',
+      path === '/' ? '/api/login' : '/api/login?' + new URLSearchParams({ returnTo: path }),
     )
     await expect(page.getByRole('button')).toHaveCount(0)
     await expect(page.getByRole('textbox')).toHaveCount(0)

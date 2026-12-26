@@ -1,6 +1,7 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { loadHerd } from '../herd.functions'
+import { loginHref } from '../paths'
 import { Register } from '../Register'
 import stylesheet from '../styles.css?url'
 
@@ -65,6 +66,7 @@ function Root() {
 }
 
 function SignIn({ configured }: { configured: boolean }) {
+  const href = useLocation({ select: (location) => location.href })
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
       <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
@@ -72,7 +74,7 @@ function SignIn({ configured }: { configured: boolean }) {
         Rabbitry
       </h1>
       {configured ? (
-        <a className="btn" href="/api/login">
+        <a className="btn" href={loginHref(href)}>
           Sign in with Google
         </a>
       ) : (

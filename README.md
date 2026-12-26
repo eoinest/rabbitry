@@ -15,7 +15,7 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 
 ## Navigation
 
-Rabbitry keeps the selected section, record and view in the URL. For example, `/rabbits/5/pedigree` opens rabbit 5’s pedigree and `/wool/3/edit` edits shearing 3. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
+Rabbitry keeps the selected section, record and view in the URL. Rabbit links use `/{userId}/rabbits/{rabbitId}`, with `/edit` and `/pedigree` for those views. The account ID is stable and contains no email address. Older `/rabbits/{rabbitId}` links redirect within the signed-in account. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
 
 ## Storage and backups
 

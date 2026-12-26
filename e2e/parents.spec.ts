@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { importTestHerd } from './importTestHerd'
-import { signIn } from './signIn'
+import { signIn, waitForAccount } from './signIn'
 
 test('choose a parent by tattoo or enter text, then replace and clear the values', async ({
   page,
@@ -23,8 +23,12 @@ test('choose a parent by tattoo or enter text, then replace and clear the values
   await save.click()
   await expect(page.getByRole('heading', { name: 'Iris' })).toBeVisible()
   await page.reload()
+  await waitForAccount(page)
   const parents = page.locator('dl')
-  await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute('href', '/rabbits/4')
+  await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute(
+    'href',
+    /^\/[a-f0-9]{32}\/rabbits\/4$/,
+  )
   await expect(parents).toContainText("Hill Farm's Doe (unregistered)")
 
   await edit.click()

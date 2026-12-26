@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { createPaths, recordParams, recordTarget } from './paths'
+import { createPaths, rabbitTarget, recordTarget } from './paths'
+import { useRegister } from './Register'
 import { useMemo } from 'react'
 import { archived, label, type Herd, type Kind } from '@rabbitry/core/model'
 import { formatDate, formatGender } from '@pedigree/iagarb'
@@ -17,6 +18,7 @@ type Props = {
 }
 
 export function Records({ herd, kind, issues, list, setList }: Props) {
+  const { user } = useRegister()
   const { query, limit } = list
   const rows = useMemo(() => {
     const names = new Map(herd.rabbits.map((r) => [r.id, label(r)]))
@@ -141,7 +143,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
       {shown.slice(0, limit).map((row) => (
         <Link
           key={row.id}
-          {...recordTarget(kind, row.id)}
+          {...recordTarget(kind, row.id, user.id)}
           search
           className="group flex min-h-15 w-full items-center gap-2 border-b border-neutral-100 py-3 text-left text-sm text-neutral-600 hover:bg-neutral-50 sm:min-h-0 sm:gap-3 sm:px-2 sm:py-4"
         >
@@ -204,6 +206,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
 }
 
 export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: Issue[] }) {
+  const { user } = useRegister()
   const r = herd.rabbits.find((r) => r.id === id)!
   const kin = herd.rabbits.filter((a) => a.sireId === id || a.damId === id)
   const wool = herd.wool.filter((w) => w.rabbitId === id)
@@ -213,8 +216,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
     return parent ? (
       <Link
         className="link max-sm:-my-2.5 max-sm:py-2.5 max-sm:text-left max-sm:text-base"
-        to="/rabbits/$id"
-        params={recordParams(key)}
+        {...rabbitTarget(user.id, key)}
         search
       >
         {label(parent)}
@@ -240,18 +242,12 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
         <div className="flex gap-2 max-sm:w-full max-sm:flex-row-reverse">
           <Link
             className="soft max-sm:flex-1 max-sm:bg-neutral-100"
-            to="/rabbits/$id/edit"
-            params={recordParams(id)}
+            {...rabbitTarget(user.id, id, 'edit')}
             search
           >
             Edit
           </Link>
-          <Link
-            className="btn max-sm:flex-1"
-            to="/rabbits/$id/pedigree"
-            params={recordParams(id)}
-            search
-          >
+          <Link className="btn max-sm:flex-1" {...rabbitTarget(user.id, id, 'pedigree')} search>
             Pedigree
           </Link>
         </div>
@@ -294,8 +290,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
               <Link
                 key={a.id}
                 className="link max-sm:text-left"
-                to="/rabbits/$id"
-                params={recordParams(a.id)}
+                {...rabbitTarget(user.id, a.id)}
                 search
               >
                 {label(a)}

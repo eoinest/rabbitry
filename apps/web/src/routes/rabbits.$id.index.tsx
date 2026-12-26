@@ -1,11 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { recordId } from '../paths'
-import { RabbitPage } from '../Screen'
+import { redirectRabbit } from '../paths'
 
 export const Route = createFileRoute('/rabbits/$id/')({
-  component: Page,
+  loader: async ({ params, parentMatchPromise }) => {
+    const { loaderData } = await parentMatchPromise
+    redirectRabbit(loaderData?.session.user?.id, params.id, 'detail')
+  },
 })
-
-function Page() {
-  return <RabbitPage id={recordId(Route.useParams().id)} />
-}

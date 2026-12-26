@@ -5,7 +5,7 @@ import { useServerFn } from '@tanstack/react-start'
 import { useRouter } from '@tanstack/react-router'
 import { saveHerd } from './herd.functions'
 
-type User = { name: string; email: string; picture: string | null }
+type User = { id: string; name: string; email: string; picture: string | null }
 
 type RegisterState = {
   user: User

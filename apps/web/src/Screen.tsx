@@ -8,7 +8,7 @@ import { Records, Detail, sections, initialList } from './Records'
 import { DataMenu } from './DataMenu'
 import { useRegister } from './Register'
 import { AccountMenu } from './AccountMenu'
-import { lists, recordParams } from './paths'
+import { lists, rabbitTarget } from './paths'
 
 const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors }
 
@@ -134,7 +134,7 @@ export function ListPage({ kind }: { kind: Kind }) {
   )
 }
 
-function Missing({ kind }: { kind: Kind }) {
+export function Missing({ kind }: { kind: Kind }) {
   return (
     <main className="p-10 text-center">
       Record not found.{' '}
@@ -162,14 +162,14 @@ export function PedigreePage({ id }: { id: string }) {
 }
 
 export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
-  const { herd, busy, issues, commit } = useRegister()
+  const { user, herd, busy, issues, commit } = useRegister()
   const [error, setError] = useState('')
   const hydrated = useHydrated()
   const navigate = useNavigate()
   if (id && !herd[kind].some((row) => row.id === id)) return <Missing kind={kind} />
   function back() {
     if (id && kind === 'rabbits')
-      return navigate({ to: '/rabbits/$id', params: recordParams(id), search: true, replace: true })
+      return navigate({ ...rabbitTarget(user.id, id), search: true, replace: true })
     return navigate({ to: lists[kind], search: true, replace: true })
   }
   async function save(data: Herd) {
@@ -178,8 +178,7 @@ export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
       await commit(data)
       if (kind === 'rabbits' && (!id || data.rabbits.some((r) => r.id === id))) {
         await navigate({
-          to: '/rabbits/$id',
-          params: recordParams(id || data.rabbits.at(-1)!.id),
+          ...rabbitTarget(user.id, id || data.rabbits.at(-1)!.id),
           search: true,
           replace: true,
         })

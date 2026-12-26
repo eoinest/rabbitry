@@ -51,7 +51,13 @@ export function createApp({ origin, login, store }: Config) {
   }
   const session = (user: Identity | null) => ({
     configured: !!login,
-    user: user && { name: user.name, email: user.email, picture: user.picture },
+    user: user && {
+      // A stable URL identifier, never a credential or a database lookup supplied by the client.
+      id: digest('rabbitry:user:' + user.ownerId).slice(0, 32),
+      name: user.name,
+      email: user.email,
+      picture: user.picture,
+    },
   })
 
   async function initial(req: Request) {
@@ -102,6 +108,22 @@ export function createApp({ origin, login, store }: Config) {
     return cookie('session', '', 0)
   }
 
+  // Keep the return path inside the short-lived OAuth cookie, out of Google's URL.
+  function returnPath(value: string | null) {
+    if (
+      !value?.startsWith('/') ||
+      value.startsWith('//') ||
+      value.includes('\\') ||
+      /[\r\n\t]/.test(value)
+    )
+      return '/'
+    const url = new URL(value, origin)
+    if (url.origin !== origin || url.pathname.startsWith('//') || url.pathname.startsWith('/api/'))
+      return '/'
+    const path = url.pathname + url.search + url.hash
+    return encodeURIComponent(path).length <= 3200 ? path : '/'
+  }
+
   async function handle(req: Request, headers: Headers) {
     const { pathname, searchParams } = new URL(req.url)
     const method = req.method === 'HEAD' ? 'GET' : req.method
@@ -118,11 +140,12 @@ export function createApp({ origin, login, store }: Config) {
       if (!login) return new Response('Google sign-in is unavailable.', { status: 503, headers })
       const state = random()
       const { url, codeVerifier } = await login.begin(state)
-      headers.append('Set-Cookie', cookie('oauth', state + ':' + codeVerifier, 600))
+      const target = returnPath(searchParams.get('returnTo'))
+      headers.append('Set-Cookie', cookie('oauth', [state, codeVerifier, target].join(':'), 600))
       return redirect(url)
     }
     if (pathname === '/api/callback' && method === 'GET') {
-      const [state, verifier] = (get(req, 'oauth') || '').split(':')
+      const [state, verifier, ...target] = (get(req, 'oauth') || '').split(':')
       headers.append('Set-Cookie', cookie('oauth', '', 0))
       const code = searchParams.get('code')
       if (!login || !state || !verifier || searchParams.get('state') !== state || !code)
@@ -142,7 +165,7 @@ export function createApp({ origin, login, store }: Config) {
       const token = random()
       await store.signIn(digest(token), user, new Date(Date.now() + lifetime * 1000))
       headers.append('Set-Cookie', cookie('session', token, lifetime))
-      return redirect('/')
+      return redirect(returnPath(target.join(':')))
     }
     if (pathname === '/api/logout' && method === 'POST') {
       headers.append('Set-Cookie', await logout(req))

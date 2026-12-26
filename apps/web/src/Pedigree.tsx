@@ -1,5 +1,6 @@
 import { Link, useHydrated } from '@tanstack/react-router'
-import { recordParams } from './paths'
+import { rabbitTarget } from './paths'
+import { useRegister } from './Register'
 import { ANCESTOR_SLOTS, buildPedigree, emptyAncestor, type Pedigree } from '@pedigree/iagarb'
 import type { Herd } from '@rabbitry/core/model'
 import { ArrowLeft, Download, Undo2 } from 'lucide-react'
@@ -73,6 +74,7 @@ export function prepare(herd: Herd, id: string) {
 }
 
 export function PedigreeView({ herd, id }: Props) {
+  const { user } = useRegister()
   const hydrated = useHydrated()
   const prepared = useMemo(() => prepare(herd, id), [herd, id])
   const [draft, setDraft] = useState<Pedigree | null>(null)
@@ -98,8 +100,7 @@ export function PedigreeView({ herd, id }: Props) {
       <header className="sticky top-0 z-20 border-b border-neutral-100 bg-white/95">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 sm:gap-3 px-4 md:px-6">
           <Link
-            to="/rabbits/$id"
-            params={recordParams(id)}
+            {...rabbitTarget(user.id, id)}
             search
             className="flex items-center gap-1.5 min-h-11 rounded-full py-2 pr-2 text-sm text-neutral-600 hover:text-black"
           >
