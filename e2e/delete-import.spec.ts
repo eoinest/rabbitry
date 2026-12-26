@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { importTestHerd } from './importTestHerd'
 
 test('deleting the last imported rabbit leaves backup and unrelated XML available', async ({
   page,
@@ -34,7 +35,7 @@ test('deleting the last imported rabbit leaves backup and unrelated XML availabl
 
 test('removing a parent keeps the offspring, litter and wool records', async ({ page }) => {
   await page.goto(process.env.RABBITRY_URL || 'http://localhost:5173')
-  await page.getByText('Try a sample herd').click()
+  await importTestHerd(page)
   await page.getByRole('button', { name: /Maple/ }).click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: /Delete rabbit/i }).click()

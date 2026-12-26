@@ -1,12 +1,18 @@
 import { expect, test } from '@playwright/test'
+import { importTestHerd } from './importTestHerd'
 const base = process.env.RABBITRY_URL || 'http://localhost:5173'
-test('only the signed-out welcome screen offers a sample herd', async ({ page }) => {
+test('welcome screens omit the demo and only link to the source when signed out', async ({
+  page,
+}) => {
   const user = { name: 'Sample', email: 'sample@example.org' }
   await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user: null } }))
   await page.goto(base)
   await expect(page.getByRole('link', { name: /Sign in/ })).toBeVisible()
+  const source = page.getByRole('link', { name: 'Free and open source' })
+  await expect(source).toBeVisible()
+  await expect(page.getByText('Saved in this browser only')).toHaveCount(0)
   const sample = page.getByRole('button', { name: 'Try a sample herd' })
-  await expect(sample).toBeVisible()
+  await expect(sample).toHaveCount(0)
 
   await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user } }))
   await page.route('**/api/herd', (r) =>
@@ -14,14 +20,15 @@ test('only the signed-out welcome screen offers a sample herd', async ({ page })
   )
   await page.reload()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(source).toHaveCount(0)
   await expect(sample).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Add rabbit' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Import file' })).toBeVisible()
 })
 
-test('demo pedigree, PDF and temporary records', async ({ page }) => {
+test('import a herd, download a pedigree PDF and reload the saved records', async ({ page }) => {
   await page.goto(base)
-  await page.getByText('Try a sample herd').click()
+  await importTestHerd(page)
   await page.getByRole('button', { name: /Poppy/ }).click()
   await expect(page.getByRole('button', { name: 'Maple' })).toBeVisible()
   await page.getByText('Pedigree', { exact: true }).click()
@@ -35,23 +42,25 @@ test('demo pedigree, PDF and temporary records', async ({ page }) => {
   for await (const chunk of stream) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString('ascii', 0, 5)).toBe('%PDF-')
   await page.reload()
-  await expect(page.getByText('Try a sample herd')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Poppy/ })).toBeVisible()
 })
 test('local record persists and can be deleted', async ({ page }) => {
   await page.goto(base)
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Meadow')
+  await expect(page.getByRole('link', { name: 'Free and open source' })).toHaveCount(0)
   await page.getByLabel('Tattoo', { exact: true }).fill('FM002')
   await page.getByText('Save', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
+  await expect(page.getByText('Saved in this browser only')).toHaveCount(0)
   await page.reload()
   await page.getByRole('button', { name: /Meadow/ }).click()
   await page.getByText('Edit', { exact: true }).click()
   await page.getByRole('button', { name: 'Delete rabbit' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete rabbit' }).click()
-  await expect(page.getByText('Try a sample herd')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your rabbitry' })).toBeVisible()
   await page.reload()
-  await expect(page.getByText('Try a sample herd')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your rabbitry' })).toBeVisible()
 })
 
 test('import, review, search, and re-export Rabbit Register XML', async ({ page }) => {

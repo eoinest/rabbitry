@@ -7,21 +7,21 @@ import { Editor } from './Editor'
 import { PedigreeView } from './Pedigree'
 import { Records, Detail, sections } from './Records'
 import { DataMenu } from './DataMenu'
-import { openStore, save, logout, sample, type Session, type Snapshot } from './store'
+import { openStore, save, logout, type Session, type Snapshot } from './store'
 import './styles.css'
 
 function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
   const [saved, setSaved] = useState(snapshot)
-  const [demo, setDemo] = useState<Herd | null>(null)
   const [kind, setKind] = useState<Kind>('rabbits')
   const [page, setPage] = useState<'list' | 'edit' | 'detail' | 'pedigree'>('list')
   const [id, setId] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const herd = demo ?? saved.data
+  const herd = saved.data
   const issues = useMemo(() => review(herd), [herd])
   const empty =
     !herd.rabbits.length && !herd.litters.length && !herd.wool.length && !herd.originalXml
+  const landing = empty && page === 'list' && !session.user
   function home(k: Kind = 'rabbits') {
     setKind(k)
     setPage('list')
@@ -37,11 +37,7 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
     setBusy(true)
     setError('')
     try {
-      if (demo && !replace) setDemo(data)
-      else {
-        setSaved(await save(session, saved.version, data))
-        setDemo(null)
-      }
+      setSaved(await save(session, saved.version, data))
       const deleted = kind === 'rabbits' && id && !data.rabbits.some((rabbit) => rabbit.id === id)
       if (replace || deleted) home()
       else if (kind === 'rabbits') open(id || data.rabbits.at(-1)!.id)
@@ -91,20 +87,8 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
             </nav>
           )}
           <div className="ml-auto flex items-center gap-1">
-            {demo ? (
-              <button
-                className="soft px-2!"
-                onClick={() => {
-                  setDemo(null)
-                  home()
-                }}
-              >
-                Exit demo
-              </button>
-            ) : (
-              !empty && page !== 'edit' && menu(false)
-            )}
-            {!demo && session.user ? (
+            {!empty && page !== 'edit' && menu(false)}
+            {session.user ? (
               <button
                 className="soft px-2!"
                 title={session.user.email}
@@ -119,7 +103,7 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
               >
                 Sign out
               </button>
-            ) : !demo && session.configured ? (
+            ) : session.configured ? (
               <a className="soft" href="/api/login">
                 Sign in<span className="hidden sm:inline"> with Google</span>
               </a>
@@ -181,33 +165,22 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
               </button>
               {menu(true)}
             </div>
-            {!session.user && (
-              <button
-                className="link mt-5"
-                onClick={() => {
-                  setDemo(sample())
-                  home()
-                }}
-              >
-                Try a sample herd
-              </button>
-            )}
           </section>
         ) : (
           <Records key={kind} herd={herd} kind={kind} open={open} issues={issues} />
         )}
-        <footer className="mt-10 flex flex-wrap justify-between gap-3 text-xs text-neutral-500">
-          <span>
-            {demo
-              ? 'Sample herd · changes are temporary'
-              : session.user
-                ? 'Signed in as ' + session.user.email
-                : 'Saved in this browser only'}
-          </span>
-          <a href="https://github.com/eoinest/rabbitry" className="hover:underline">
-            Free and open source
-          </a>
-        </footer>
+        {landing && (
+          <footer className="mt-10 text-center text-xs text-neutral-500">
+            <a href="https://github.com/eoinest/rabbitry" className="hover:underline">
+              Free and open source
+            </a>
+          </footer>
+        )}
+        {session.user && (
+          <footer className="mt-10 text-xs text-neutral-500">
+            Signed in as {session.user.email}
+          </footer>
+        )}
       </main>
     </>
   )

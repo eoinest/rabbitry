@@ -2,7 +2,7 @@
 
 [Open Rabbitry](https://rabbitry-five.vercel.app) · [MIT license](LICENSE)
 
-A free, open-source register for rabbit breeders. Try the sample herd to explore without saving anything. Select a rabbit and choose **Pedigree** to prepare an editable three-generation IAGARB PDF. Edits in the print preview apply only to the PDF.
+A free, open-source register for rabbit breeders. Select a rabbit and choose **Pedigree** to prepare an editable three-generation IAGARB PDF. Edits in the print preview apply only to the PDF.
 
 ## Everyday use
 
@@ -35,7 +35,9 @@ pnpm db:generate
 pnpm dev
 ```
 
-Open http://localhost:5173. For Google sign-in and Neon sync, follow the [server setup guide](apps/server/setup.md). The Google OAuth client must use the site's exact origin followed by `/api/callback`. Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
+Open http://localhost:5173. To test with fictional records, use **Import file** in an empty, signed-out development browser and select [fern-lane.json](e2e/fixtures/fern-lane.json). Changes persist in that browser. Reimporting the fixture replaces the current herd.
+
+For Google sign-in and Neon sync, follow the [server setup guide](apps/server/setup.md). The Google OAuth client must use the site's exact origin followed by `/api/callback`. Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
 ```sh
 pnpm fmt

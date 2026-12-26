@@ -1,5 +1,5 @@
 import { get, update } from 'idb-keyval'
-import { emptyHerd, newAnimal, type Herd } from '@rabbitry/core/model'
+import { emptyHerd, type Herd } from '@rabbitry/core/model'
 
 export type Session = { configured: boolean; user: null | { name: string; email: string } }
 export type Snapshot = { version: number; data: Herd }
@@ -55,53 +55,4 @@ export async function save(session: Session, version: number, data: Herd): Promi
   })
   if (stale) throw new Error(conflict)
   return next
-}
-export function sample(): Herd {
-  const rabbits = [
-    ['Basil', 'FL01', 'male', '2022-03-24', 'Black', '', ''],
-    ['Clover', 'FL02', 'female', '2022-06-12', 'White', '', ''],
-    ['Maple', 'FL03', 'female', '2023-04-05', 'Chestnut', '1', '2'],
-    ['Ash', 'FL04', 'male', '2023-01-17', 'Blue', '', ''],
-    ['Poppy', 'FL05', 'female', '2025-03-18', 'White', '4', '3'],
-    ['Juniper', 'FL06', 'male', '2025-03-18', 'Blue', '4', '3'],
-  ].map(([name, tattoo, sex, dob, color, sireId, damId], i) => ({
-    ...newAnimal(String(i + 1)),
-    name,
-    tattoo,
-    sex: sex as 'male' | 'female',
-    dob,
-    color,
-    sireId,
-    damId,
-    breed: 'German Angora',
-    breeder: 'Fern Lane',
-  }))
-  return {
-    rabbits,
-    litters: [
-      {
-        id: '1',
-        sireId: '4',
-        damId: '3',
-        bred: '2025-02-15',
-        born: '2025-03-18',
-        weaned: '2025-05-13',
-        numberBorn: '2',
-        numberWeaned: '2',
-        notes: '',
-      },
-    ],
-    wool: [
-      {
-        id: '1',
-        rabbitId: '3',
-        date: '2025-06-01',
-        prime: '245',
-        grade2: '32',
-        combings: '14',
-        bodyWeight: '4150',
-        notes: '',
-      },
-    ],
-  }
 }

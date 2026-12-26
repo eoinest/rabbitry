@@ -1,6 +1,6 @@
 # Google sign-in and Neon sync
 
-You can run Rabbitry locally without credentials. The server leaves sign-in disabled until all three secrets are available. No demo user can access the database.
+You can run Rabbitry locally without credentials. The server leaves sign-in disabled until all three secrets are available. Signed-out visitors cannot access the database.
 
 ## Development
 

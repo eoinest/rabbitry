@@ -7,6 +7,7 @@ test('navigation fits a phone with sign-in enabled', async ({ page }) => {
   await page.goto(process.env.RABBITRY_URL || 'http://localhost:5173')
   const fits = async () =>
     expect(await page.locator('body').evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375)
+  await fits()
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Fern')
   await page.getByText('Save', { exact: true }).click()
