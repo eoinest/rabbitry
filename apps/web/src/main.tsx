@@ -7,10 +7,10 @@ import { Editor } from './Editor'
 import { PedigreeView } from './Pedigree'
 import { Records, Detail, sections } from './Records'
 import { DataMenu } from './DataMenu'
-import { openStore, save, logout, type Session, type Snapshot } from './store'
+import { openStore, save, logout, SessionExpired, type User, type Snapshot } from './store'
 import './styles.css'
 
-function UserIcon({ user }: { user: NonNullable<Session['user']> }) {
+function UserIcon({ user }: { user: User }) {
   const [failed, setFailed] = useState(false)
   const name = user.name.trim() || user.email
   return (
@@ -35,7 +35,31 @@ function UserIcon({ user }: { user: NonNullable<Session['user']> }) {
   )
 }
 
-function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
+function SignIn({ configured }: { configured: boolean }) {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
+      <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
+        <img src="/rabbit.svg" width="40" height="40" alt="" />
+        Rabbitry
+      </h1>
+      {configured ? (
+        <a className="btn" href="/api/login">
+          Sign in with Google
+        </a>
+      ) : (
+        <p role="alert">Google sign-in is unavailable. Please try again later.</p>
+      )}
+      <a
+        href="https://github.com/eoinest/rabbitry"
+        className="text-xs text-neutral-500 hover:underline"
+      >
+        Free and open source
+      </a>
+    </main>
+  )
+}
+
+function App({ user, snapshot }: { user: User; snapshot: Snapshot }) {
   const [saved, setSaved] = useState(snapshot)
   const [kind, setKind] = useState<Kind>('rabbits')
   const [page, setPage] = useState<'list' | 'edit' | 'detail' | 'pedigree'>('list')
@@ -46,7 +70,6 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
   const issues = useMemo(() => review(herd), [herd])
   const empty =
     !herd.rabbits.length && !herd.litters.length && !herd.wool.length && !herd.originalXml
-  const landing = empty && page === 'list' && !session.user
   function home(k: Kind = 'rabbits') {
     setKind(k)
     setPage('list')
@@ -62,12 +85,13 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
     setBusy(true)
     setError('')
     try {
-      setSaved(await save(session, saved.version, data))
+      setSaved(await save(user, saved.version, data))
       const deleted = kind === 'rabbits' && id && !data.rabbits.some((rabbit) => rabbit.id === id)
       if (replace || deleted) home()
       else if (kind === 'rabbits') open(id || data.rabbits.at(-1)!.id)
       else home(kind)
     } catch (e) {
+      if (e instanceof SessionExpired) return root.render(<SignIn configured />)
       setError(String(e))
       if (replace) throw e
     } finally {
@@ -77,13 +101,7 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
   if (page === 'pedigree')
     return <PedigreeView herd={herd} id={id} onBack={() => setPage('detail')} />
   const menu = (choose: boolean) => (
-    <DataMenu
-      herd={herd}
-      cloud={!!session.user}
-      onImport={(data) => commit(data, true)}
-      choose={choose}
-      busy={busy}
-    />
+    <DataMenu herd={herd} onImport={(data) => commit(data, true)} choose={choose} busy={busy} />
   )
   return (
     <>
@@ -113,28 +131,22 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
           )}
           <div className="ml-auto flex items-center gap-1">
             {!empty && page !== 'edit' && menu(false)}
-            {session.user && <UserIcon user={session.user} />}
-            {session.user ? (
-              <button
-                className="soft w-10 px-2 sm:w-auto"
-                title="Sign out"
-                onClick={async () => {
-                  try {
-                    await logout()
-                    location.replace('/')
-                  } catch (e) {
-                    setError(String(e))
-                  }
-                }}
-              >
-                <LogOut className="sm:hidden" size={17} aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Sign out</span>
-              </button>
-            ) : session.configured ? (
-              <a className="soft" href="/api/login">
-                Sign in<span className="hidden sm:inline"> with Google</span>
-              </a>
-            ) : null}
+            <UserIcon user={user} />
+            <button
+              className="soft w-10 px-2 sm:w-auto"
+              title="Sign out"
+              onClick={async () => {
+                try {
+                  await logout()
+                  location.replace('/')
+                } catch (e) {
+                  setError(String(e))
+                }
+              }}
+            >
+              <LogOut className="sm:hidden" size={17} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Sign out</span>
+            </button>
           </div>
         </div>
       </header>
@@ -190,26 +202,18 @@ function App({ session, snapshot }: { session: Session; snapshot: Snapshot }) {
         ) : (
           <Records key={kind} herd={herd} kind={kind} open={open} issues={issues} />
         )}
-        {landing && (
-          <footer className="mt-10 text-center text-xs text-neutral-500">
-            <a href="https://github.com/eoinest/rabbitry" className="hover:underline">
-              Free and open source
-            </a>
-          </footer>
-        )}
-        {session.user && (
-          <footer className="mt-10 text-xs text-neutral-500">
-            Signed in as {session.user.email}
-          </footer>
-        )}
+        <footer className="mt-10 text-xs text-neutral-500">Signed in as {user.email}</footer>
       </main>
     </>
   )
 }
 const root = createRoot(document.getElementById('root')!)
 openStore()
-  .then((props) => root.render(<App {...props} />))
-  .catch(() =>
+  .then((state) =>
+    root.render(state.user ? <App {...state} /> : <SignIn configured={state.configured} />),
+  )
+  .catch((error) => {
+    if (error instanceof SessionExpired) return root.render(<SignIn configured />)
     root.render(
       <main className="p-10 text-center">
         Could not load your records.{' '}
@@ -217,5 +221,5 @@ openStore()
           Try again
         </button>
       </main>,
-    ),
-  )
+    )
+  })

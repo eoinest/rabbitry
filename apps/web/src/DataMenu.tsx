@@ -65,13 +65,11 @@ function download(herd: Herd, kind: 'json' | 'xml' | 'csv') {
 }
 export function DataMenu({
   herd,
-  cloud,
   onImport,
   busy,
   choose,
 }: {
   herd: Herd
-  cloud: boolean
   onImport: (h: Herd) => Promise<void>
   busy: boolean
   choose: boolean
@@ -175,10 +173,8 @@ export function DataMenu({
               {preview.wool.length} wool records
             </p>
             <p className="my-3 text-sm text-neutral-600">
-              {review(preview).length} items flagged for review.{' '}
-              {cloud
-                ? 'The full file will be saved to your account.'
-                : 'Stored only in this browser.'}{' '}
+              {review(preview).length} items flagged for review. The full file will be saved to your
+              account.{' '}
               {preview.originalXml
                 ? 'The original XML may include contacts and private notes.'
                 : ''}

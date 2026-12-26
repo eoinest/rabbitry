@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { mockAccount } from './account'
 import { importTestHerd } from './importTestHerd'
 
 const base = process.env.RABBITRY_URL || 'http://localhost:5173'
+
+test.beforeEach(async ({ page }) => {
+  await mockAccount(page)
+})
 
 test('select a breed or enter a custom name', async ({ page }) => {
   await page.goto(base)

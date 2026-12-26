@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test'
+import { mockAccount } from './account'
 import { importTestHerd } from './importTestHerd'
+
+test.beforeEach(async ({ page }) => {
+  await mockAccount(page)
+})
 
 test('deleting the last imported rabbit leaves backup and unrelated XML available', async ({
   page,

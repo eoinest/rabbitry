@@ -1,66 +1,43 @@
-import { get, update } from 'idb-keyval'
 import { emptyHerd, type Herd } from '@rabbitry/core/model'
 
-export type Session = {
-  configured: boolean
-  user: null | { name: string; email: string; picture: string | null }
-}
+export type User = { name: string; email: string; picture: string | null }
 export type Snapshot = { version: number; data: Herd }
-const seeded = import.meta.env.DEV && import.meta.env.MODE === 'seeded'
-const key = seeded ? 'rabbitry:dev:herd:v1' : 'rabbitry:herd:v1'
+type Session = { configured: boolean; user: User | null }
 const conflict = 'This herd changed in another tab. Reload before saving again.'
 
-async function request(url: string, body?: unknown) {
+export class SessionExpired extends Error {}
+
+async function request(url: 'session' | 'herd' | 'logout', body?: unknown) {
   const result = await fetch(
     '/api/' + url,
     body === undefined
       ? { cache: 'no-store' }
       : {
-          method: 'POST',
+          method: url === 'herd' ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          ...(url === 'herd' ? { method: 'PUT' } : {}),
         },
   )
-  if (!result.ok)
-    throw new Error(
-      result.status === 409
-        ? conflict
-        : result.status === 401
-          ? 'Your session expired. Sign in again.'
-          : result.status === 413
-            ? 'This file is too large for cloud storage.'
-            : 'Could not reach Rabbitry. Check your connection and try again.',
-    )
+  if (result.status === 401) throw new SessionExpired('Your session expired. Sign in again.')
+  if (result.status === 409) throw new Error(conflict)
+  if (result.status === 413) throw new Error('This file is too large for your account.')
+  if (!result.ok) throw new Error('Could not reach Rabbitry. Check your connection and try again.')
   return result
 }
+
 export const logout = () => request('logout', {})
+
 export async function openStore() {
-  if (seeded) {
-    const { seed } = await import('../dev/seed')
-    return seed(await get<Snapshot>(key))
-  }
-  const session: Session = await (await request('session')).json()
-  const snapshot: Snapshot & { email?: string } = session.user
-    ? await (await request('herd')).json()
-    : ((await get(key)) ?? { version: 0, data: emptyHerd() })
-  if (session.user && snapshot.email !== session.user.email) throw new Error(conflict)
-  return { session, snapshot: { ...snapshot, data: snapshot.data ?? emptyHerd() } }
+  const { configured, user }: Session = await (await request('session')).json()
+  if (!user) return { configured, user: null }
+  const snapshot: { version: number; data: Herd | null; email: string } = await (
+    await request('herd')
+  ).json()
+  if (snapshot.email !== user.email) throw new Error(conflict)
+  return { user, snapshot: { version: snapshot.version, data: snapshot.data ?? emptyHerd() } }
 }
-export async function save(session: Session, version: number, data: Herd): Promise<Snapshot> {
-  if (session.user) {
-    const next = await (await request('herd', { data, version, email: session.user.email })).json()
-    return { version: next.version, data }
-  }
-  const next = { version: version + 1, data }
-  let stale = false
-  await update<Snapshot>(key, (prev) => {
-    if (prev && prev.version !== version) {
-      stale = true
-      return prev
-    }
-    return next
-  })
-  if (stale) throw new Error(conflict)
-  return next
+
+export async function save(user: User, version: number, data: Herd): Promise<Snapshot> {
+  const next = await (await request('herd', { data, version, email: user.email })).json()
+  return { version: next.version, data }
 }

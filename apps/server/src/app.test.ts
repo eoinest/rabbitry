@@ -61,10 +61,11 @@ async function start(t: TestContext, configured = true) {
     fetch('http://127.0.0.1:' + socket.port + '/api/' + path, { redirect: 'manual', ...init })
 }
 
-test('local mode never grants server access', async (t) => {
+test('missing sign-in configuration never grants server access', async (t) => {
   const api = await start(t, false)
   assert.deepEqual(await (await api('session')).json(), { configured: false, user: null })
   assert.equal((await api('herd')).status, 401)
+  assert.equal((await api('herd', { method: 'PUT', headers: { origin } })).status, 401)
   assert.equal((await api('login')).status, 503)
 })
 

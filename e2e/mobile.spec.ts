@@ -1,10 +1,9 @@
 import { test, expect } from '@playwright/test'
+import { mockAccount } from './account'
 import { readFileSync } from 'node:fs'
 test.use({ viewport: { width: 375, height: 780 } })
 test('navigation fits a phone with sign-in enabled', async ({ page }) => {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: { configured: true, user: null } }),
-  )
+  await mockAccount(page)
   await page.goto(process.env.RABBITRY_URL || 'http://localhost:5173')
   const fits = async () =>
     expect(await page.locator('body').evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375)

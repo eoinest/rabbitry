@@ -14,7 +14,7 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 
 ## Storage and backups
 
-Signed-out records live in IndexedDB in this browser. Clearing site data or using private browsing can erase them. Download a **Full backup · JSON** before switching browsers or replacing records. A signed-in account uses its own versioned snapshot on Neon. Local records stay separate. To transfer them, back up before signing in and then import the JSON into the account.
+Sign in with Google to use Rabbitry. Each account has its own versioned herd in PostgreSQL. Download a **Full backup · JSON** before replacing records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. Rabbitry no longer reads or writes browser herds.
 
 | Format              | Contents                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -27,19 +27,15 @@ Keep the original export. XML preserves source information the editor doesn't di
 
 ## Development
 
-Use Node 24 and pnpm 10.33.0. For UI testing, run `pnpm install` and `pnpm dev:seed`, then open [the seeded app](http://127.0.0.1:5174/). It runs without a database or API keys. See the [development guide](docs/development.md) for resetting records and testing on a phone over Tailscale.
-
-To run the full app locally, use
+With Node 24, pnpm 10.33.0, PostgreSQL 17 tools and [development Google credentials](apps/server/setup.md) in place, run one command from the repository root.
 
 ```sh
-pnpm install
-pnpm db:generate
 pnpm dev
 ```
 
-Open http://localhost:5173.
+Open [Rabbitry](http://localhost:5173) and sign in. The command installs dependencies, prepares the local database, generates Prisma Client, verifies the PDF template and starts both servers. See the [development guide](docs/development.md) for Tailscale and test records.
 
-For Google sign-in and Neon sync, follow the [server setup guide](apps/server/setup.md). The Google OAuth client must use the site's exact origin followed by `/api/callback`. Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
+Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
 ```sh
 pnpm fmt

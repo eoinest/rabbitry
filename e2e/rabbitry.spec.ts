@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockAccount } from './account'
 import { importTestHerd } from './importTestHerd'
 const base = process.env.RABBITRY_URL || 'http://localhost:5173'
 
@@ -8,33 +9,49 @@ async function expectEmptyHerd(page: Page) {
   await expect(main.getByRole('heading')).toHaveCount(0)
 }
 
-test('welcome screens omit the demo and only link to the source when signed out', async ({
-  page,
-}) => {
-  const user = { name: 'Sample', email: 'sample@example.org' }
-  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user: null } }))
+test('sign-in is required before accessing a herd, including after logout', async ({ page }) => {
+  await mockAccount(page)
   await page.goto(base)
-  await expect(page.getByRole('link', { name: /Sign in/ })).toBeVisible()
+  await expectEmptyHerd(page)
+  await expect(page.getByRole('img', { name: 'Sample' })).toHaveText('S')
   const source = page.getByRole('link', { name: 'Free and open source' })
-  await expect(source).toBeVisible()
-  await expectEmptyHerd(page)
-  await expect(page.getByText('Saved in this browser only')).toHaveCount(0)
-  const sample = page.getByRole('button', { name: 'Try a sample herd' })
-  await expect(sample).toHaveCount(0)
-
-  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user } }))
-  await page.route('**/api/herd', (r) =>
-    r.fulfill({ json: { version: 0, data: null, email: user.email } }),
-  )
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  await expect(page.getByRole('img', { name: user.name })).toHaveText('S')
   await expect(source).toHaveCount(0)
-  await expect(sample).toHaveCount(0)
-  await expectEmptyHerd(page)
+  let herdRequests = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/herd') herdRequests++
+  })
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  const login = page.getByRole('link', { name: 'Sign in with Google' })
+  await expect(login).toHaveAttribute('href', '/api/login')
+  await expect(source).toBeVisible()
+  await expect(page.getByRole('button')).toHaveCount(0)
+  await page.reload()
+  await expect(login).toBeVisible()
+  expect(herdRequests).toBe(0)
+})
+
+test('an unconfigured server cannot open a local herd', async ({ page }) => {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: { configured: false, user: null } }),
+  )
+  await page.goto(base)
+  await expect(page.getByRole('alert')).toContainText('sign-in is unavailable')
+  await expect(page.getByRole('button')).toHaveCount(0)
+})
+
+test('an expired session returns to sign-in instead of saving locally', async ({ page }) => {
+  await mockAccount(page)
+  await page.goto(base)
+  await page.getByText('Add rabbit').click()
+  await page.getByLabel('Name', { exact: true }).fill('Fern')
+  await page.route('**/api/herd', (route) => route.fulfill({ status: 401 }))
+  await page.getByText('Save', { exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0)
 })
 
 test('import a herd, download a pedigree PDF and reload the saved records', async ({ page }) => {
+  await mockAccount(page)
   await page.goto(base)
   await importTestHerd(page)
   await page.getByRole('button', { name: /Poppy/ }).click()
@@ -52,7 +69,8 @@ test('import a herd, download a pedigree PDF and reload the saved records', asyn
   await page.reload()
   await expect(page.getByRole('button', { name: /Poppy/ })).toBeVisible()
 })
-test('local record persists and can be deleted', async ({ page }) => {
+test('account record persists and can be deleted', async ({ page }) => {
+  await mockAccount(page)
   await page.goto(base)
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Meadow')
@@ -60,7 +78,7 @@ test('local record persists and can be deleted', async ({ page }) => {
   await page.getByLabel('Tattoo', { exact: true }).fill('FM002')
   await page.getByText('Save', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
-  await expect(page.getByText('Saved in this browser only')).toHaveCount(0)
+  expect(await page.evaluate(() => indexedDB.databases())).toEqual([])
   await page.reload()
   await page.getByRole('button', { name: /Meadow/ }).click()
   await page.getByText('Edit', { exact: true }).click()
@@ -72,6 +90,7 @@ test('local record persists and can be deleted', async ({ page }) => {
 })
 
 test('import, review, search, and re-export Rabbit Register XML', async ({ page }) => {
+  await mockAccount(page)
   await page.goto(base)
   const xml =
     '<ExportedData><Animals><Record><CID>17</CID><Name>Ruby</Name><Sex>Doe</Sex><Ear_Num>XR4</Ear_Num><DamKey>17</DamKey></Record></Animals><Journal><Record><ID>6</ID><TEXTENTRY>sample</TEXTENTRY></Record></Journal></ExportedData>'
@@ -95,16 +114,7 @@ test('import, review, search, and re-export Rabbit Register XML', async ({ page 
 })
 
 test('account changes never overwrite a newer herd', async ({ page }) => {
-  const user = { name: 'Sample', email: 'sample@example.org' }
-  const record = { version: 0, data: null as unknown, email: user.email }
-  await page.route('**/api/session', (r) => r.fulfill({ json: { configured: true, user } }))
-  await page.route('**/api/herd', (r) => {
-    if (r.request().method() === 'GET') return r.fulfill({ json: record })
-    const { data, version, email } = r.request().postDataJSON()
-    if (version !== record.version || email !== record.email) return r.fulfill({ status: 409 })
-    record.data = data
-    return r.fulfill({ json: { version: ++record.version } })
-  })
+  const record = await mockAccount(page)
   await page.goto(base)
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Cloud')
