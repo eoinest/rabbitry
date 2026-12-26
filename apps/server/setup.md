@@ -29,4 +29,10 @@ Each account has one versioned JSON snapshot, limited to 10 MB per request. A st
 
 ## Vercel
 
-Deploy from the repository root. Use the production domain as APP_ORIGIN or enable Vercel's system variables for the VERCEL_PROJECT_PRODUCTION_URL fallback. Configure Google and the Neon pooled DATABASE_URL in production, then register the exact HTTPS callback in Google Cloud. Run migrations against the direct connection separately before enabling sync. The Vite bundle is served statically and all API routes use one Node.js function. [Vercel's function limit](https://vercel.com/docs/functions/limitations) caps requests and responses at 4.5 MB, including the JSON envelope. Use a standalone server if you need larger snapshots.
+Deploy from the repository root with Vercel's system environment variables enabled. Set APP_ORIGIN to the production domain or use the VERCEL_PROJECT_PRODUCTION_URL fallback. Configure Google and the Neon pooled DATABASE_URL in production, then register the exact HTTPS callback in Google Cloud.
+
+Vercel runs `pnpm build:vercel`. After the app builds successfully, only `VERCEL_ENV=production` runs `prisma migrate deploy`. The migration uses DATABASE_URL_UNPOOLED if set, otherwise it uses DATABASE_URL and removes the pooler suffix from standard Neon hosts. A migration failure blocks the release. Preview builds and `pnpm build` leave the database unchanged.
+
+Commit migration SQL with schema changes. Keep migrations compatible with the running release because the previous code can still serve requests during deployment and rolling back the app does not undo database changes.
+
+The Vite bundle is served statically and all API routes use one Node.js function. [Vercel's function limit](https://vercel.com/docs/functions/limitations) caps requests and responses at 4.5 MB, including the JSON envelope. Use a standalone server if you need larger snapshots.
