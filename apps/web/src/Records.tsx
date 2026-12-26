@@ -68,9 +68,9 @@ export function Records({ herd, kind, open, issues }: Props) {
   return (
     <>
       <div className="mb-7 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {sections[kind]}{' '}
-          <span className="ml-1 text-sm font-normal tracking-normal text-neutral-500">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+          {sections[kind]}
+          <span className="text-sm font-normal tracking-normal text-neutral-500">
             {shown.length}
           </span>
         </h1>
