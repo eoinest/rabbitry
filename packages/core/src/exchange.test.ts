@@ -89,6 +89,17 @@ it('exports Kintraks CSV for both apps and keeps unnamed animals', () => {
   })
 })
 
+it('preserves manually entered parent names through XML and CSV', () => {
+  const herd = importXml(xml)
+  const rabbit = herd.rabbits[1]!
+  rabbit.sireName = 'Buck #12'
+  rabbit.sireTextOnly = true
+  rabbit.damName = "Willow's Clover"
+  rabbit.damTextOnly = true
+  expect(importXml(exportXml(herd)).rabbits).toEqual(herd.rabbits)
+  expect(importCsv(exportCsv(herd)).rabbits).toEqual(herd.rabbits)
+})
+
 it('escapes formulas in spreadsheet output', () => {
   const herd = importXml(xml)
   herd.rabbits[0]!.notes = ' =1+1'

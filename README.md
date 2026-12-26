@@ -6,7 +6,8 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 
 ## Everyday use
 
-- Choose a breed or enter a custom one. Link parents by ID, browse offspring and restore imported archived rabbits.
+- Choose a breed or enter a custom one. Browse offspring and restore imported archived rabbits.
+- In a rabbit’s **Sire** and **Dam** fields, search by name, tattoo or ID and choose a suggestion to link a rabbit. You can also type any text and leave the field without choosing. It stays plain text on the record and pedigree.
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
 - Record litters, weaning counts, shearing dates and wool weights.
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.

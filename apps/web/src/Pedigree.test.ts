@@ -75,6 +75,27 @@ describe('Preparing an IAGARB pedigree', () => {
     expect(result.base.ancestors[0]).toMatchObject({ name: 'Twin', tattoo: '' })
     expect(result.base.ancestors[1]).toMatchObject({ name: 'Snow', tattoo: '4' })
   })
+  it('keeps typed parents as text even when a unique herd name matches', () => {
+    const herd = {
+      ...emptyHerd(),
+      rabbits: [
+        {
+          ...rabbit('1', 'Kit'),
+          sireName: 'Ash',
+          sireTextOnly: true,
+          damName: 'snow',
+          damTextOnly: true,
+        },
+        rabbit('2', 'Ash', '4'),
+        rabbit('3', 'Snow'),
+        rabbit('4', 'Basil'),
+      ],
+    }
+    const [sire, dam, grandsire] = prepare(herd, '1')!.base.ancestors
+    expect(sire).toMatchObject({ name: 'Ash', tattoo: '' })
+    expect(dam).toMatchObject({ name: 'snow', tattoo: '' })
+    expect(grandsire).toMatchObject({ name: '' })
+  })
   it('never substitutes a matching name for an explicit but missing parent ID', () => {
     const herd = {
       ...emptyHerd(),

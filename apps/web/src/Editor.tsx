@@ -1,6 +1,7 @@
 import { useMediaQuery } from './useMediaQuery'
 import { DeleteRabbit } from './DeleteRabbit'
 import { BreedPicker } from './BreedPicker'
+import { ParentPicker } from './ParentPicker'
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   archived,
@@ -43,14 +44,12 @@ function Picker({
   label,
   rabbits,
   value,
-  fallback,
   onChange,
   required,
 }: {
   label: string
   rabbits: Animal[]
   value: string
-  fallback?: string
   onChange: (id: string) => void
   required?: boolean
 }) {
@@ -67,7 +66,7 @@ function Picker({
     [options],
   )
   const [query, setQuery] = useState(() => {
-    if (!value) return fallback || ''
+    if (!value) return ''
     return [...options].find(([, id]) => id === value)?.[0] ?? 'Unlinked #' + value
   })
   return (
@@ -331,28 +330,24 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
             <BreedPicker value={row.breed} onChange={(breed) => patch({ breed })} />
             {field(row, 'color', 'Color')}
             {field(row, 'dob', 'Date of birth', 'date')}
-          </>
-        )}
-        {'sireId' in row && (
-          <>
-            <Picker
-              label="Sire"
-              value={row.sireId}
+            <ParentPicker
+              role="Sire"
+              id={row.sireId}
+              name={row.sireName}
               rabbits={sires}
-              fallback={'sireName' in row ? row.sireName : ''}
-              onChange={(sireId) => patch('sex' in row ? { sireId, sireName: '' } : { sireId })}
+              onChange={(sireId, sireName) =>
+                patch({ sireId, sireName, sireTextOnly: sireName ? true : undefined })
+              }
             />
-            <Picker
-              label="Dam"
-              value={row.damId}
+            <ParentPicker
+              role="Dam"
+              id={row.damId}
+              name={row.damName}
               rabbits={dams}
-              fallback={'damName' in row ? row.damName : ''}
-              onChange={(damId) => patch('sex' in row ? { damId, damName: '' } : { damId })}
+              onChange={(damId, damName) =>
+                patch({ damId, damName, damTextOnly: damName ? true : undefined })
+              }
             />
-          </>
-        )}
-        {'sex' in row && 'sex' in before && (
-          <>
             {field(row, 'breeder', 'Breeder', 'text', true)}
             {field(row, 'weight', 'Weight (g)', 'number')}
             {field(row, 'registration', 'Registration')}
@@ -412,6 +407,18 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
         )}
         {'born' in row && (
           <>
+            <Picker
+              label="Sire"
+              value={row.sireId}
+              rabbits={sires}
+              onChange={(sireId) => patch({ sireId })}
+            />
+            <Picker
+              label="Dam"
+              value={row.damId}
+              rabbits={dams}
+              onChange={(damId) => patch({ damId })}
+            />
             {field(row, 'bred', 'Date bred', 'date', true)}
             {field(row, 'born', 'Date born', 'date', true)}
             {field(row, 'numberBorn', 'Born', 'number')}

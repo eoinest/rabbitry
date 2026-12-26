@@ -125,6 +125,8 @@ function readAnimal(node: Element): Animal {
     owner: get('RabbitryOwner'),
     sireName: get('RabbitrySireName'),
     damName: get('RabbitryDamName'),
+    sireTextOnly: get('RabbitrySireTextOnly') === 'yes' || undefined,
+    damTextOnly: get('RabbitryDamTextOnly') === 'yes' || undefined,
     gwAw: get('RabbitryGwAw'),
     points,
   }
@@ -156,6 +158,8 @@ function writeAnimal(r: Animal) {
     RabbitryOwner: r.owner,
     RabbitrySireName: r.sireName,
     RabbitryDamName: r.damName,
+    RabbitrySireTextOnly: r.sireTextOnly ? 'yes' : '',
+    RabbitryDamTextOnly: r.damTextOnly ? 'yes' : '',
     RabbitryGwAw: r.gwAw,
     ...Object.fromEntries(POINT_KEYS.map((key) => ['RabbitryPoint_' + key, r.points[key]])),
   }
@@ -271,6 +275,8 @@ export function exportCsv(herd: Herd) {
     'Date Deceased',
     'Date Sold',
     'Rabbitry unnamed',
+    'Rabbitry sire text only',
+    'Rabbitry dam text only',
   ]
   const rows = herd.rabbits.map((r) =>
     csvLine(
@@ -299,6 +305,8 @@ export function exportCsv(herd: Herd) {
         r.died,
         r.sold,
         r.name ? '' : 'yes',
+        r.sireTextOnly ? 'yes' : '',
+        r.damTextOnly ? 'yes' : '',
       ].map(safeCell),
     ),
   )
@@ -333,6 +341,8 @@ export function importCsv(text: string): Herd {
       ...newAnimal(r.id),
       ...r,
       name: !names[i] || names[i] === '...' || get('rabbitry unnamed') === 'yes' ? '' : r.name,
+      sireTextOnly: get('rabbitry sire text only') === 'yes' || undefined,
+      damTextOnly: get('rabbitry dam text only') === 'yes' || undefined,
       area: get('group') || 'Active_I:Active',
       notes: get('notes'),
       registration: get('register number'),

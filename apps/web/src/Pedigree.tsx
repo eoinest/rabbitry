@@ -21,8 +21,8 @@ export function prepare(herd: Herd, id: string) {
   // Blank the lookup hints so the renderer cannot silently guess another ID.
   const rabbits = herd.rabbits.map((r) => ({
     ...r,
-    sireId: r.sireId || unique.get(normalize(r.sireName)) || '',
-    damId: r.damId || unique.get(normalize(r.damName)) || '',
+    sireId: r.sireId || (!r.sireTextOnly && unique.get(normalize(r.sireName))) || '',
+    damId: r.damId || (!r.damTextOnly && unique.get(normalize(r.damName))) || '',
     sireName: '',
     damName: '',
   }))

@@ -1,5 +1,8 @@
 import { emptyPoints, type Rabbit } from '@pedigree/iagarb'
 export interface Animal extends Rabbit {
+  // Imported names may be lookup hints. A name typed in the editor is literal.
+  sireTextOnly?: boolean
+  damTextOnly?: boolean
   area: string
   notes: string
   weight: string
@@ -98,6 +101,10 @@ export function isHerd(value: unknown): value is Herd {
     for (const row of data[key]) {
       if (!row?.id || seen.has(row.id)) return false
       seen.add(row.id)
+      if (key === 'rabbits') {
+        for (const flag of ['sireTextOnly', 'damTextOnly'])
+          if (row[flag] !== undefined && typeof row[flag] !== 'boolean') return false
+      }
       for (const field of Object.keys(model)) {
         if (field === 'points') {
           for (const k of Object.keys(newAnimal('').points))
