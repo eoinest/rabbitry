@@ -13,11 +13,11 @@ GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-client-secret
 ```
 
-Run `pnpm dev` as a regular user. Open [Rabbitry](http://localhost:5173) and sign in. Vite proxies the API to Express on port 4100. Restart after changing the environment.
+Run `pnpm dev:setup` once as a regular user. It installs dependencies, prepares PostgreSQL, verifies the PDF template and generates Prisma Client. Rerun setup after dependency or database schema changes.
 
 By default, setup creates a private PostgreSQL cluster under `~/.local/share/rabbitry`, starts it, creates `rabbitry_dev`, applies pending migrations and adds the Unix socket URL to `.env`. All checkouts under the same OS account share this database. It uses local peer authentication and has no TCP listener. Startup preserves existing accounts and herds.
 
-To prepare a checkout without starting the app, run `pnpm dev:setup`. PostgreSQL stays running after the app exits. Use `pnpm db:stop` to stop the private cluster.
+Run `pnpm dev` to start the app. It starts the existing private cluster if needed, then launches Vite and Express. Open [Rabbitry](http://localhost:5173) and sign in. Vite proxies the API to Express on port 4100. Restart after changing the environment. PostgreSQL stays running after the app exits. Use `pnpm db:stop` to stop the private cluster.
 
 If you set a custom `DATABASE_URL`, setup skips local PostgreSQL and automatic migrations. Use a dedicated development database and run `pnpm db:migrate` against its direct connection before first use and after schema changes.
 

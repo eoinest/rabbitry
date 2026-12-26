@@ -12,21 +12,24 @@ const url = new URL('postgresql://localhost/' + database)
 url.username = userInfo().username
 url.searchParams.set('host', root)
 const action = process.argv[2]
-if (!['setup', 'stop'].includes(action)) throw new Error('Expected setup or stop.')
+if (!['setup', 'start', 'stop'].includes(action)) throw new Error('Expected setup, start or stop.')
 const file = existsSync(envFile) ? readFileSync(envFile, 'utf8') : ''
 const env = { ...parseEnv(file), ...process.env }
-if (action === 'setup') {
+if (action !== 'stop') {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
     throw new Error(
       'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the root .env. See apps/server/setup.md.',
     )
   }
-  // Only provision and migrate the private cluster. A supplied URL may point at production.
+  // Only manage the private cluster. A supplied URL may point at production.
   if (env.DATABASE_URL && env.DATABASE_URL !== url.href) {
-    console.log('Using the configured database. Skipping local PostgreSQL setup and migrations.')
+    console.log('Using the configured database. Skipping local PostgreSQL.')
     process.exit(0)
   }
   if (process.env.DATABASE_URL === '') throw new Error('Unset the empty DATABASE_URL override.')
+  if (action === 'start' && !env.DATABASE_URL) {
+    throw new Error('Missing DATABASE_URL. Run pnpm dev:setup first.')
+  }
 }
 
 const bin =
@@ -44,8 +47,9 @@ if (action === 'stop') {
   process.exit(0)
 }
 
-mkdirSync(root, { recursive: true, mode: 0o700 })
 if (!existsSync(join(data, 'PG_VERSION'))) {
+  if (action === 'start') throw new Error('Missing local database. Run pnpm dev:setup first.')
+  mkdirSync(root, { recursive: true, mode: 0o700 })
   run('initdb', [
     '-D',
     data,
@@ -63,6 +67,7 @@ if (!existsSync(join(data, 'PG_VERSION'))) {
   ])
 }
 if (!running()) run('pg_ctl', ['-D', data, '-l', join(root, 'postgres.log'), '-w', 'start'])
+if (action === 'start') process.exit(0)
 
 const connection = ['-h', root, '-p', '5432', '-U', userInfo().username]
 const found = execFileSync(

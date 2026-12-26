@@ -1,6 +1,8 @@
 # Rabbitry development
 
-With [Google credentials and PostgreSQL tools](../apps/server/setup.md) in place, run the same command on a fresh checkout and on subsequent launches.
+With [Google credentials and PostgreSQL tools](../apps/server/setup.md) in place, run `pnpm dev:setup` once per checkout. It prepares the environment and exits without launching the app. Rerun it after dependency or database schema changes.
+
+To start the web and API servers, run
 
 ```sh
 pnpm dev

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm dev:setup && pnpm --parallel --filter @rabbitry/web --filter @rabbitry/server dev",
+    "dev": "node scripts/dev-db.mjs start && pnpm --parallel --filter @rabbitry/web --filter @rabbitry/server dev",
     "dev:setup": "pnpm install --frozen-lockfile && node scripts/dev-db.mjs setup && node scripts/ensure-template.mjs && pnpm db:generate",
     "db:stop": "node scripts/dev-db.mjs stop",
     "build": "node scripts/ensure-template.mjs && pnpm db:generate && pnpm typecheck && pnpm --filter @rabbitry/web build",

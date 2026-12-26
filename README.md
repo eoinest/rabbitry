@@ -27,13 +27,14 @@ Keep the original export. XML preserves source information the editor doesn't di
 
 ## Development
 
-With Node 24, pnpm 10.33.0, PostgreSQL 17 tools and [development Google credentials](apps/server/setup.md) in place, run one command from the repository root.
+With Node 24, pnpm 10.33.0, PostgreSQL 17 tools and [development Google credentials](apps/server/setup.md) in place, run these commands from the repository root.
 
 ```sh
-pnpm dev
+pnpm dev:setup  # Once per checkout
+pnpm dev        # Each time you start the app
 ```
 
-Open [Rabbitry](http://localhost:5173) and sign in. The command installs dependencies, prepares the local database, generates Prisma Client, verifies the PDF template and starts both servers. See the [development guide](docs/development.md) for Tailscale and test records.
+Setup installs dependencies, prepares the local database, generates Prisma Client and verifies the PDF template. After starting the app, open [Rabbitry](http://localhost:5173) and sign in. See the [development guide](docs/development.md) for Tailscale and test records.
 
 Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
