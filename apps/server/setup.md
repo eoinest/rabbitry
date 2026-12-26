@@ -1,21 +1,27 @@
-# Google sign-in and Neon sync
+# Google sign-in and PostgreSQL
 
-You can run Rabbitry locally without credentials. The server leaves sign-in disabled until all three secrets are available. Signed-out visitors cannot access the database.
+Development and production use the same Google sign-in, session cookies and account API. Use separate credentials and databases for development and production.
 
 ## Development
 
-1. Create a [Neon PostgreSQL project](https://neon.com/docs/guides/prisma) and copy its connection URL. Use a dedicated database. The direct connection URL works for both migrations and a single server.
-2. In [Google Cloud](https://developers.google.com/identity/protocols/oauth2/web-server), configure an OAuth consent screen with email, profile and OpenID scopes. Create a Web application client. Add `http://localhost:5173/api/callback` as an authorized redirect URI. In testing mode, add your account as a test user.
-3. Set these values in a private `.env` in the repository root. TanStack Start serves the UI, server functions and HTTP endpoints on the same origin.
+1. Install Node 24, pnpm 10.33.0 and the PostgreSQL 17 server tools. On macOS, use `brew install postgresql@17`. On Linux, install the server package. If `pg_config --bindir` does not locate the tools, set `PG_BINDIR` to the PostgreSQL bin directory.
+2. In [Google Cloud](https://developers.google.com/identity/protocols/oauth2/web-server), create a Web application OAuth client for development. Enable email, profile and OpenID scopes. Register `http://localhost:5173/api/callback` as a redirect URI. Add your account as a test user if the app is in testing.
+3. Put the credentials in the ignored `.env` at the repository root or export them in your shell.
 
 ```dotenv
-APP_ORIGIN=http://localhost:5173
-DATABASE_URL=postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
 GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-client-secret
 ```
 
-4. From the repository root, run `pnpm install`, `pnpm db:generate`, `pnpm db:migrate`, then `pnpm dev`. Open `http://localhost:5173`. Keep the hostname and port identical to the configured origin.
+Run `pnpm dev:setup` once as a regular user. It installs dependencies, prepares PostgreSQL, verifies the PDF template and generates Prisma Client. Rerun setup after dependency or database schema changes.
+
+By default, setup creates a private PostgreSQL cluster under `~/.local/share/rabbitry`, starts it, creates `rabbitry_dev`, applies pending migrations and adds the Unix socket URL to `.env`. All checkouts under the same OS account share this database. It uses local peer authentication and has no TCP listener. Startup preserves existing accounts and herds.
+
+Run `pnpm dev` to start the app. It starts the existing private cluster if needed, then launches TanStack Start. Open [Rabbitry](http://localhost:5173) and sign in. The app, server functions and API share one origin. Restart after changing the environment. PostgreSQL stays running after the app exits. Use `pnpm db:stop` to stop the private cluster.
+
+If you set a custom `DATABASE_URL`, setup skips local PostgreSQL and automatic migrations. Use a dedicated development database and run `pnpm db:migrate` against its direct connection before first use and after schema changes.
+
+See [phone access over Tailscale](../../docs/development.md#phone-access-over-tailscale) to add an HTTPS development origin.
 
 ## Hosting
 

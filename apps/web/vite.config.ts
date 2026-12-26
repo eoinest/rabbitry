@@ -9,19 +9,25 @@ import { nitro } from 'nitro/vite'
 
 export default defineConfig(({ mode, command }) => {
   const envDir = fileURLToPath(new URL('../../', import.meta.url))
+  let tailnet: string | undefined
   if (command === 'serve' && mode === 'development') {
-    const env = loadEnv(mode, envDir, ['APP_ORIGIN', 'DATABASE_URL', 'GOOGLE_CLIENT_'])
+    const env = loadEnv(mode, envDir, [
+      'APP_ORIGIN',
+      'DEV_TAILNET_ORIGIN',
+      'DATABASE_URL',
+      'GOOGLE_CLIENT_',
+    ])
     Object.assign(process.env, env)
+    tailnet = env.DEV_TAILNET_ORIGIN
   }
-  const devRuntimes: Record<string, string> = {
-    e2e: 'apps/server/test/runtime.ts',
-    seeded: 'apps/web/dev/runtime.ts',
-  }
-  const devRuntime = command === 'serve' && devRuntimes[mode]
+  const testServer = command === 'serve' && mode === 'e2e'
   return {
     envDir,
+    server: tailnet ? { host: '127.0.0.1', allowedHosts: [new URL(tailnet).hostname] } : undefined,
     resolve: {
-      alias: devRuntime ? { '@rabbitry/server/runtime': join(envDir, devRuntime) } : undefined,
+      alias: testServer
+        ? { '@rabbitry/server/runtime': join(envDir, 'apps/server/test/runtime.ts') }
+        : undefined,
     },
     plugins: [
       tailwindcss(),

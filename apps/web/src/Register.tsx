@@ -4,10 +4,11 @@ import type { Herd } from '@rabbitry/core/model'
 import { useServerFn } from '@tanstack/react-start'
 import { useRouter } from '@tanstack/react-router'
 import { saveHerd } from './herd.functions'
-import { saveLocal, type Session, type Snapshot } from './store'
+
+export type User = { name: string; email: string; picture: string | null }
 
 type RegisterState = {
-  session: Session
+  user: User
   herd: Herd
   issues: Issue[]
   empty: boolean
@@ -24,38 +25,33 @@ export function useRegister() {
 }
 
 export function Register({
-  session,
+  user,
   snapshot,
   children,
 }: {
-  session: Session
-  snapshot: Snapshot
+  user: User
+  snapshot: { version: number; data: Herd }
   children: ReactNode
 }) {
-  const [local, setLocal] = useState(snapshot)
-  const saved = session.user ? snapshot : local
   const router = useRouter()
   const persist = useServerFn(saveHerd)
   const [busy, setBusy] = useState(false)
-  const herd = saved.data
+  const herd = snapshot.data
   const empty =
     !herd.rabbits.length && !herd.litters.length && !herd.wool.length && !herd.originalXml
   const issues = useMemo(() => review(herd), [herd])
   async function commit(data: Herd) {
     setBusy(true)
     try {
-      if (!session.user) {
-        setLocal(await saveLocal(saved.version, data))
-        return
-      }
       const result = await persist({
-        data: { email: session.user.email, version: saved.version, data },
+        data: { email: user.email, version: snapshot.version, data },
       })
+      if (result.status === 401) await router.invalidate({ sync: true })
       if (result.error) throw new Error(result.error)
       await router.invalidate({ sync: true })
     } finally {
       setBusy(false)
     }
   }
-  return <Context value={{ session, herd, empty, issues, busy, commit }}>{children}</Context>
+  return <Context value={{ user, herd, empty, issues, busy, commit }}>{children}</Context>
 }

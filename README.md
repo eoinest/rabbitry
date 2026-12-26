@@ -14,11 +14,11 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 
 ## Navigation
 
-Rabbitry keeps the selected section, record and view in the URL. For example, `/rabbits/5/pedigree` opens rabbit 5’s pedigree and `/wool/3/edit` edits shearing 3. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the current account or browser. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
+Rabbitry keeps the selected section, record and view in the URL. For example, `/rabbits/5/pedigree` opens rabbit 5’s pedigree and `/wool/3/edit` edits shearing 3. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
 
 ## Storage and backups
 
-Signed-out records live in IndexedDB in this browser. Clearing site data or using private browsing can erase them. Download a **Full backup · JSON** before switching browsers or replacing records. A signed-in account uses its own versioned snapshot on Neon. Local records stay separate. To transfer them, back up before signing in and then import the JSON into the account.
+Sign in with Google to use Rabbitry. Each account has its own versioned herd in PostgreSQL. Download a **Full backup · JSON** before replacing records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. Rabbitry no longer reads or writes browser herds.
 
 | Format              | Contents                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -31,19 +31,18 @@ Keep the original export. XML preserves source information the editor doesn't di
 
 ## Development
 
-Use Node 24 and pnpm 10.33.0. For UI testing, run `pnpm install` and `pnpm dev:seed`, then open [the seeded app](http://127.0.0.1:5174/). It runs without a database or API keys. See the [development guide](docs/development.md) for resetting records and testing on a phone over Tailscale.
-
-To run the full app locally, use
+With Node 24, pnpm 10.33.0, PostgreSQL 17 tools and [development Google credentials](apps/server/setup.md) in place, run these commands from the repository root.
 
 ```sh
-pnpm install
-pnpm db:generate
-pnpm dev
+pnpm dev:setup  # Once per checkout
+pnpm dev        # Each time you start the app
 ```
 
-Open http://localhost:5173. See [the TanStack Start development guide](AGENTS.md) for project conventions, official documentation and installed agent skills. To test with fictional records, use **Import file** in an empty, signed-out development browser and select [fern-lane.json](e2e/fixtures/fern-lane.json). Changes persist in that browser. Reimporting the fixture replaces the current herd.
+Setup installs dependencies, prepares the local database, generates Prisma Client and verifies the PDF template. After starting the app, open [Rabbitry](http://localhost:5173) and sign in. See the [development guide](docs/development.md) for Tailscale and test records.
 
-For Google sign-in and Neon sync, follow the [server setup guide](apps/server/setup.md). The Google OAuth client must use the site's exact origin followed by `/api/callback`. Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
+See [the TanStack Start development guide](AGENTS.md) for project conventions and installed agent skills.
+
+Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
 ```sh
 pnpm fmt

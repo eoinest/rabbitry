@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { signIn } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
 test('deleting the last imported rabbit leaves backup and unrelated XML available', async ({
   page,
 }) => {
-  await page.goto('/')
+  await signIn(page)
   await page.getByRole('button', { name: 'Import file' }).click()
   const xml =
     '<ExportedData><Animals><Record><CID>12</CID><Name>Indigo</Name><Breed>English Angora</Breed></Record></Animals><Journal><Record><ID>1</ID><TEXTENTRY>Preserve this note</TEXTENTRY></Record></Journal></ExportedData>'
@@ -34,7 +35,7 @@ test('deleting the last imported rabbit leaves backup and unrelated XML availabl
 })
 
 test('removing a parent keeps the offspring, litter and wool records', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
   await importTestHerd(page)
   await page.getByRole('link', { name: /Maple/ }).click()
   await page.getByRole('link', { name: 'Edit', exact: true }).click()

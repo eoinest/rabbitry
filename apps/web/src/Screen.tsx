@@ -7,12 +7,11 @@ import { Editor } from './Editor'
 import { PedigreeView } from './Pedigree'
 import { Records, Detail, sections, initialList } from './Records'
 import { DataMenu } from './DataMenu'
-import { useRegister } from './Register'
+import { useRegister, type User } from './Register'
 import { signOut } from './herd.functions'
 import { lists, recordParams } from './paths'
-import type { Session } from './store'
 
-function UserIcon({ user }: { user: NonNullable<Session['user']> }) {
+function UserIcon({ user }: { user: User }) {
   const [failed, setFailed] = useState(false)
   const name = user.name.trim() || user.email
   return (
@@ -44,13 +43,12 @@ function UserIcon({ user }: { user: NonNullable<Session['user']> }) {
 const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors }
 
 function Transfer({ choose }: { choose: boolean }) {
-  const { session, herd, busy, commit } = useRegister()
+  const { herd, busy, commit } = useRegister()
   const hydrated = useHydrated()
   const navigate = useNavigate()
   return (
     <DataMenu
       herd={herd}
-      cloud={!!session.user}
       onImport={async (data) => {
         await commit(data)
         await navigate({ to: '/rabbits', replace: true })
@@ -72,7 +70,7 @@ function Frame({
   detail?: boolean
   children: ReactNode
 }) {
-  const { session, empty } = useRegister()
+  const { user, empty } = useRegister()
   const [error, setError] = useState('')
   const hydrated = useHydrated()
   const logout = useServerFn(signOut)
@@ -114,29 +112,23 @@ function Frame({
           )}
           <div className="ml-auto flex items-center gap-1">
             {!empty && !editing && <Transfer choose={false} />}
-            {session.user && <UserIcon user={session.user} />}
-            {session.user ? (
-              <button
-                className="soft w-10 px-2 sm:w-auto"
-                disabled={!hydrated}
-                title="Sign out"
-                onClick={async () => {
-                  try {
-                    await logout()
-                    location.replace('/')
-                  } catch (e) {
-                    setError(String(e))
-                  }
-                }}
-              >
-                <LogOut className="sm:hidden" size={17} aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Sign out</span>
-              </button>
-            ) : session.configured ? (
-              <a className="soft" href="/api/login">
-                Sign in<span className="hidden sm:inline"> with Google</span>
-              </a>
-            ) : null}
+            <UserIcon user={user} />
+            <button
+              className="soft w-10 px-2 sm:w-auto"
+              disabled={!hydrated}
+              title="Sign out"
+              onClick={async () => {
+                try {
+                  await logout()
+                  location.replace('/')
+                } catch (e) {
+                  setError(String(e))
+                }
+              }}
+            >
+              <LogOut className="sm:hidden" size={17} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Sign out</span>
+            </button>
           </div>
         </div>
       </header>
@@ -147,18 +139,14 @@ function Frame({
           </p>
         )}
         {children}
-        {session.user && (
-          <footer className="mt-10 text-xs text-neutral-500">
-            Signed in as {session.user.email}
-          </footer>
-        )}
+        <footer className="mt-10 text-xs text-neutral-500">Signed in as {user.email}</footer>
       </main>
     </div>
   )
 }
 
 export function ListPage({ kind }: { kind: Kind }) {
-  const { herd, empty, issues, session } = useRegister()
+  const { herd, empty, issues } = useRegister()
   const navigate = useNavigate()
   const search = useSearch({ from: '__root__' })
   const list = {
@@ -169,22 +157,13 @@ export function ListPage({ kind }: { kind: Kind }) {
   return (
     <Frame kind={kind}>
       {empty && kind === 'rabbits' ? (
-        <>
-          <div className="flex min-h-[60dvh] flex-wrap content-center items-center justify-center gap-2">
-            <Link className="btn" to="/rabbits/new">
-              <Plus size={16} />
-              Add rabbit
-            </Link>
-            <Transfer choose />
-          </div>
-          {!session.user && (
-            <footer className="mt-7 text-center text-xs text-neutral-500 sm:mt-10">
-              <a href="https://github.com/eoinest/rabbitry" className="hover:underline">
-                Free and open source
-              </a>
-            </footer>
-          )}
-        </>
+        <div className="flex min-h-[60dvh] flex-wrap content-center items-center justify-center gap-2">
+          <Link className="btn" to="/rabbits/new">
+            <Plus size={16} />
+            Add rabbit
+          </Link>
+          <Transfer choose />
+        </div>
       ) : (
         <Records
           list={list}

@@ -56,7 +56,8 @@ export function createApp({ origin, login, store }: Config) {
 
   async function initial(req: Request) {
     const user = await identity(req)
-    const herd = user ? await store.read(user.ownerId) : null
+    if (!user) return { session: session(null), snapshot: null }
+    const herd = await store.read(user.ownerId)
     const data = herd?.data ?? emptyHerd()
     if (!isHerd(data)) throw new Error('Invalid saved herd')
     return {

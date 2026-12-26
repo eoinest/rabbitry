@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
-const base = '/'
-
 test('select a breed or enter a custom name', async ({ page }) => {
-  await page.goto(base)
+  await signIn(page)
   await expect(page.getByRole('button', { name: 'Import file' })).toBeEnabled()
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Iris')
@@ -34,7 +33,7 @@ test('select a breed or enter a custom name', async ({ page }) => {
 })
 
 test('keep the full imported breed label on unrelated edits', async ({ page }) => {
-  await page.goto(base)
+  await signIn(page)
   await importTestHerd(page)
   await page.getByRole('link', { name: /Poppy/ }).click()
   await page.getByText('Edit', { exact: true }).click()

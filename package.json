@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/ensure-template.mjs && pnpm --filter @rabbitry/web dev",
-    "dev:seed": "node scripts/ensure-template.mjs && pnpm --filter @rabbitry/web exec vite --mode seeded --host 127.0.0.1 --port 5174 --strictPort",
+    "dev:setup": "pnpm install --frozen-lockfile && node scripts/dev-db.mjs setup && node scripts/ensure-template.mjs && pnpm db:generate",
+    "db:stop": "node scripts/dev-db.mjs stop",
+    "dev": "node scripts/dev-db.mjs start && pnpm --filter @rabbitry/web dev",
     "build:vercel": "pnpm build && node scripts/migrate-production.mjs",
     "build": "node scripts/ensure-template.mjs && pnpm db:generate && pnpm --filter @rabbitry/web build && pnpm typecheck",
     "start": "node apps/web/.output/server/index.mjs",

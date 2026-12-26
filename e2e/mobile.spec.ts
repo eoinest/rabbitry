@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test'
+import { signIn } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
 test.use({ viewport: { width: 375, height: 780 } })
 test('navigation fits a phone with sign-in enabled', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
   const fits = async () =>
     expect(await page.locator('body').evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375)
   await fits()
@@ -22,8 +23,7 @@ test('the account photo fits beside sign out and falls back to an initial', asyn
   page,
   browser,
 }) => {
-  test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
-  await page.goto('/api/login')
+  await signIn(page)
   await importTestHerd(page)
   await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
   const avatar = page.getByRole('img', { name: 'Sample' })
@@ -55,7 +55,7 @@ test.describe('touch workflows', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true })
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/')
+    await signIn(page)
     await importTestHerd(page)
   })
 

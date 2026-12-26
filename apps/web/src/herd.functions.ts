@@ -5,7 +5,8 @@ import { isHerd, type Herd } from '@rabbitry/core/model'
 
 export const loadHerd = createServerFn({ method: 'GET' }).handler(() => {
   setResponseHeader('Cache-Control', 'private, no-store')
-  return runtime().initial(getRequest())
+  const request = getRequest()
+  return runtime(request).initial(request)
 })
 
 export const saveHerd = createServerFn({ method: 'POST' })
@@ -18,8 +19,12 @@ export const saveHerd = createServerFn({ method: 'POST' })
       throw new Error('Invalid herd or version.')
     return input
   })
-  .handler(({ data }) => runtime().save(getRequest(), data))
+  .handler(({ data }) => {
+    const request = getRequest()
+    return runtime(request).save(request, data)
+  })
 
 export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
-  appendResponseHeader('Set-Cookie', await runtime().logout(getRequest()))
+  const request = getRequest()
+  appendResponseHeader('Set-Cookie', await runtime(request).logout(request))
 })

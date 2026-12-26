@@ -1,15 +1,7 @@
-import {
-  ClientOnly,
-  createRootRoute,
-  HeadContent,
-  Outlet,
-  Scripts,
-  useLocation,
-} from '@tanstack/react-router'
-import { use, type ReactNode } from 'react'
+import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 import { loadHerd } from '../herd.functions'
 import { Register } from '../Register'
-import { localSnapshot, seeded } from '../store'
 import stylesheet from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -64,29 +56,34 @@ function Document({ children }: { children: ReactNode }) {
 
 function Root() {
   const { session, snapshot } = Route.useLoaderData()
-  const home = useLocation({ select: (location) => location.pathname === '/' })
-  const page = (
-    <Register session={session} snapshot={snapshot}>
+  if (!session.user || !snapshot) return <SignIn configured={session.configured} />
+  return (
+    <Register user={session.user} snapshot={snapshot}>
       <Outlet />
     </Register>
-  )
-  if (session.user) return page
-
-  // The public welcome page can render immediately. A local record URL needs IndexedDB
-  // before we can tell whether the record exists.
-  return (
-    <ClientOnly fallback={home && !seeded ? page : null}>
-      <LocalRegister />
-    </ClientOnly>
   )
 }
 
-function LocalRegister() {
-  const { session, snapshot } = Route.useLoaderData()
-  const saved = use(localSnapshot())
+function SignIn({ configured }: { configured: boolean }) {
   return (
-    <Register session={session} snapshot={saved ?? snapshot}>
-      <Outlet />
-    </Register>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
+      <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
+        <img src="/rabbit.svg" width="40" height="40" alt="" />
+        Rabbitry
+      </h1>
+      {configured ? (
+        <a className="btn" href="/api/login">
+          Sign in with Google
+        </a>
+      ) : (
+        <p role="alert">Google sign-in is unavailable. Please try again later.</p>
+      )}
+      <a
+        href="https://github.com/eoinest/rabbitry"
+        className="text-xs text-neutral-500 hover:underline"
+      >
+        Free and open source
+      </a>
+    </main>
   )
 }

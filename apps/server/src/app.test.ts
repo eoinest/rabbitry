@@ -54,9 +54,9 @@ function start(configured = true) {
   }
 }
 
-test('local mode never grants server access', async () => {
+test('missing sign-in configuration never grants server access', async () => {
   const { api, initial } = start(false)
-  assert.deepEqual((await initial()).snapshot, { version: 0, data })
+  assert.equal((await initial()).snapshot, null)
   assert.deepEqual(await (await api('session')).json(), { configured: false, user: null })
   assert.equal((await api('herd')).status, 401)
   assert.equal((await api('login')).status, 503)

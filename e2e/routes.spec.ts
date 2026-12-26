@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
 test('URLs retain search, filters, records, and browser history', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
   await importTestHerd(page)
   const search = page.getByLabel('Search records')
   await page.getByRole('button', { name: 'Active', exact: true }).click()
@@ -29,17 +30,11 @@ test('URLs retain search, filters, records, and browser history', async ({ page 
   await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
 })
 
-test('account HTML includes saved records without a client data request and sign-out restores local data', async ({
+test('account HTML includes saved records without a client data request and sign-out hides the herd', async ({
   page,
   browser,
 }) => {
-  test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
-  await page.goto('/rabbits/new')
-  await page.getByLabel('Name', { exact: true }).fill('Local only')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('heading', { name: 'Local only' })).toBeVisible()
-
-  await page.goto('/api/login')
+  await signIn(page)
   const saving = page.waitForRequest(
     (req) => req.method() === 'POST' && req.url().includes('/_serverFn/'),
   )
@@ -84,12 +79,12 @@ test('account HTML includes saved records without a client data request and sign
   await anon.close()
 
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: /Local only/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Poppy/ })).toHaveCount(0)
 })
 
 test('litter and wool edits are addressable and persist on reload', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
   await importTestHerd(page)
   for (const [section, field] of [
     ['Litters', 'Date bred'],
@@ -115,8 +110,7 @@ test('a second account cannot read a record by URL or change the first accountâ€
   page,
   browser,
 }) => {
-  test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
-  await page.goto('/api/login')
+  await signIn(page)
   await importTestHerd(page)
   await page.getByRole('link', { name: /Poppy/ }).click()
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
