@@ -13,7 +13,7 @@ async function expectEmptyHerd(page: Page) {
 test('the server requires sign-in before showing the register or a record URL', async ({
   page,
 }) => {
-  for (const path of ['/', '/rabbits/new', '/rabbits/5/pedigree']) {
+  for (const path of ['/', '/rabbits/new', '/rabbits/5/edit']) {
     const response = await page.goto(path)
     const html = await response?.text()
     expect(html).toContain('Sign in with Google')
@@ -81,20 +81,19 @@ test('import a herd, download a pedigree PDF and reload the saved records', asyn
   await page.getByRole('link', { name: /Poppy/ }).click()
   await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
   await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await page.getByRole('link', { name: 'IAGARB PDF' }).click()
-  await expect(page.locator('input[value="Maple"]').first()).toBeVisible()
+  const rabbitUrl = page.url()
   const download = page.waitForEvent('download')
-  await page.getByText('Download PDF').click()
+  await page.getByRole('button', { name: 'IAGARB PDF' }).click()
   const file = await download
   expect(file.suggestedFilename()).toContain('IAGARB.pdf')
   const stream = await file.createReadStream()
   const chunks = []
   for await (const chunk of stream) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString('ascii', 0, 5)).toBe('%PDF-')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page).toHaveURL(rabbitUrl)
   await page.reload()
-  await expect(page.getByLabel('Name', { exact: true }).first()).toHaveValue('Poppy')
-  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
-  await page.getByRole('link', { name: 'Back' }).click()
+  await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
 })
 test('account record persists and can be deleted', async ({ page }) => {
@@ -169,7 +168,7 @@ test('Account edits keep the draft when another tab saves first', async ({ page 
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Updated elsewhere')
 })
 
-test('judging is saved on the rabbit and prefilled in a separate PDF draft', async ({ page }) => {
+test('saved judging stays visible when downloading the pedigree', async ({ page }) => {
   await signIn(page)
   await importTestHerd(page)
   await page.getByRole('link', { name: /Poppy/ }).click()
@@ -193,13 +192,8 @@ test('judging is saved on the rabbit and prefilled in a separate PDF draft', asy
   await expect(judging.getByText('Even wool')).toBeVisible()
   await expect(judging.getByText('91')).toBeVisible()
   await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await page.getByRole('link', { name: 'IAGARB PDF' }).click()
-  await expect(page.getByLabel('Evaluation date')).toHaveValue('05/07/2026')
-  await expect(page.getByLabel('Certified shearing date')).toHaveValue('02/01/2026')
-  await expect(page.getByLabel('Judge', { exact: true })).toHaveValue('Finch')
-  await page.getByLabel('Judge', { exact: true }).fill('Only on the PDF')
-  await page.getByRole('link', { name: 'Back' }).click()
-  await judging.locator('summary').click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'IAGARB PDF' }).click()
+  expect((await download).suggestedFilename()).toContain('Poppy')
   await expect(judging.getByText('Finch')).toBeVisible()
-  await expect(judging.getByText('Only on the PDF')).toHaveCount(0)
 })

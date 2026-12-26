@@ -21,7 +21,6 @@ import { Route as WoolNewRouteImport } from './routes/wool.new'
 import { Route as LittersIdEditRouteImport } from './routes/litters.$id.edit'
 import { Route as RabbitsIdIndexRouteImport } from './routes/rabbits.$id.index'
 import { Route as RabbitsIdEditRouteImport } from './routes/rabbits.$id.edit'
-import { Route as RabbitsIdPedigreeRouteImport } from './routes/rabbits.$id.pedigree'
 import { Route as WoolIdEditRouteImport } from './routes/wool.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -84,11 +83,6 @@ const RabbitsIdEditRoute = RabbitsIdEditRouteImport.update({
   path: '/rabbits/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RabbitsIdPedigreeRoute = RabbitsIdPedigreeRouteImport.update({
-  id: '/rabbits/$id/pedigree',
-  path: '/rabbits/$id/pedigree',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const WoolIdEditRoute = WoolIdEditRouteImport.update({
   id: '/wool/$id/edit',
   path: '/wool/$id/edit',
@@ -107,7 +101,6 @@ export interface FileRoutesByFullPath {
   '/wool/': typeof WoolIndexRoute
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/rabbits/$id/edit': typeof RabbitsIdEditRoute
-  '/rabbits/$id/pedigree': typeof RabbitsIdPedigreeRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
   '/rabbits/$id/': typeof RabbitsIdIndexRoute
 }
@@ -123,7 +116,6 @@ export interface FileRoutesByTo {
   '/wool': typeof WoolIndexRoute
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/rabbits/$id/edit': typeof RabbitsIdEditRoute
-  '/rabbits/$id/pedigree': typeof RabbitsIdPedigreeRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
   '/rabbits/$id': typeof RabbitsIdIndexRoute
 }
@@ -140,7 +132,6 @@ export interface FileRoutesById {
   '/wool/': typeof WoolIndexRoute
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/rabbits/$id/edit': typeof RabbitsIdEditRoute
-  '/rabbits/$id/pedigree': typeof RabbitsIdPedigreeRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
   '/rabbits/$id/': typeof RabbitsIdIndexRoute
 }
@@ -158,7 +149,6 @@ export interface FileRouteTypes {
     | '/wool/'
     | '/litters/$id/edit'
     | '/rabbits/$id/edit'
-    | '/rabbits/$id/pedigree'
     | '/wool/$id/edit'
     | '/rabbits/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -174,7 +164,6 @@ export interface FileRouteTypes {
     | '/wool'
     | '/litters/$id/edit'
     | '/rabbits/$id/edit'
-    | '/rabbits/$id/pedigree'
     | '/wool/$id/edit'
     | '/rabbits/$id'
   id:
@@ -190,7 +179,6 @@ export interface FileRouteTypes {
     | '/wool/'
     | '/litters/$id/edit'
     | '/rabbits/$id/edit'
-    | '/rabbits/$id/pedigree'
     | '/wool/$id/edit'
     | '/rabbits/$id/'
   fileRoutesById: FileRoutesById
@@ -207,7 +195,6 @@ export interface RootRouteChildren {
   WoolIndexRoute: typeof WoolIndexRoute
   LittersIdEditRoute: typeof LittersIdEditRoute
   RabbitsIdEditRoute: typeof RabbitsIdEditRoute
-  RabbitsIdPedigreeRoute: typeof RabbitsIdPedigreeRoute
   WoolIdEditRoute: typeof WoolIdEditRoute
   RabbitsIdIndexRoute: typeof RabbitsIdIndexRoute
 }
@@ -298,13 +285,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RabbitsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/rabbits/$id/pedigree': {
-      id: '/rabbits/$id/pedigree'
-      path: '/rabbits/$id/pedigree'
-      fullPath: '/rabbits/$id/pedigree'
-      preLoaderRoute: typeof RabbitsIdPedigreeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/wool/$id/edit': {
       id: '/wool/$id/edit'
       path: '/wool/$id/edit'
@@ -327,7 +307,6 @@ const rootRouteChildren: RootRouteChildren = {
   WoolIndexRoute: WoolIndexRoute,
   LittersIdEditRoute: LittersIdEditRoute,
   RabbitsIdEditRoute: RabbitsIdEditRoute,
-  RabbitsIdPedigreeRoute: RabbitsIdPedigreeRoute,
   WoolIdEditRoute: WoolIdEditRoute,
   RabbitsIdIndexRoute: RabbitsIdIndexRoute,
 }

@@ -3,7 +3,6 @@ import { Link, useHydrated, useLocation, useNavigate, useSearch } from '@tanstac
 import { ArrowLeft, Plus, Rabbit, Layers, Scissors } from 'lucide-react'
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { Editor } from './Editor'
-import { PedigreeView } from './Pedigree'
 import { Records, Detail, sections, initialList } from './Records'
 import { DataMenu } from './DataMenu'
 import { useRegister } from './Register'
@@ -163,12 +162,6 @@ export function RabbitPage({ id, userId }: { id: string; userId: string }) {
       <Detail herd={herd} id={id} issues={issues} />
     </Frame>
   )
-}
-
-export function PedigreePage({ id }: { id: string }) {
-  const { herd } = useRegister()
-  if (!herd.rabbits.some((row) => row.id === id)) return <Missing kind="rabbits" />
-  return <PedigreeView key={id} herd={herd} id={id} />
 }
 
 export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {

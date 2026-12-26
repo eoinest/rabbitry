@@ -102,26 +102,6 @@ dialog::backdrop {
   }
 }
 
-@media (width < 64rem) {
-  .pedigree-sheet {
-    summary.flex::-webkit-details-marker {
-      display: none;
-    }
-    input,
-    textarea {
-      @apply min-h-11 bg-neutral-50 text-base placeholder:text-neutral-400;
-    }
-    label > span:first-child {
-      @apply text-neutral-600;
-    }
-    table {
-      table-layout: fixed;
-      border-spacing: 3px;
-      border-collapse: separate;
-    }
-  }
-}
-
 .avatar {
   @apply grid shrink-0 place-items-center overflow-hidden rounded-full bg-neutral-100 font-medium text-neutral-700;
 }

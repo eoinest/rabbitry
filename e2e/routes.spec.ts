@@ -53,9 +53,9 @@ test('account HTML includes saved records without a client data request and sign
   expect(await response?.text()).toMatch(/<h1[^>]*>Poppy<\/h1>/)
   await waitForAccount(page)
   await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await page.getByRole('link', { name: 'IAGARB PDF' }).click()
-  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible()
-  await page.getByRole('link', { name: 'Back' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'IAGARB PDF' }).click()
+  await download
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
   expect(requests).toEqual([])
 
@@ -153,4 +153,11 @@ test('a second account cannot read a record by URL or change the first accountâ€
   } finally {
     await second.close()
   }
+})
+
+test('the former pedigree page is no longer routed', async ({ page }) => {
+  await signIn(page)
+  const response = await page.goto('/rabbits/5/pedigree')
+  expect(response?.status()).toBe(404)
+  await expect(page.getByText(/Page not found/)).toBeVisible()
 })

@@ -1,12 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHerd, newAnimal } from '@rabbitry/core/model'
-import { prepare } from './Pedigree'
+import { preparePedigree } from './pedigree'
 
 function rabbit(id: string, name: string, sireId = '', damId = '') {
   return { ...newAnimal(id), tattoo: id, name, sireId, damId }
 }
 
 describe('Preparing an IAGARB pedigree', () => {
+  it('uses the saved evaluation and points for the downloaded pedigree', () => {
+    const subject = {
+      ...rabbit('1', 'Poppy'),
+      judging: {
+        evaluationDate: '2026-05-07',
+        shearingDate: '2026-02-01',
+        judge: 'Finch',
+        comments: 'Even wool',
+      },
+    }
+    subject.points.total = '91'
+    const { pedigree } = preparePedigree({ ...emptyHerd(), rabbits: [subject] }, '1')!
+    expect(pedigree.judging).toEqual({
+      evaluationDate: '05/07/2026',
+      shearingDate: '02/01/2026',
+      judge: 'Finch',
+      comments: 'Even wool',
+      ageAtJudging: '',
+      location: '',
+    })
+    expect(pedigree.results.total).toBe('91')
+  })
   it('retains shared ancestors on separate branches and resolves duplicate names by ID', () => {
     const herd = {
       ...emptyHerd(),
@@ -17,9 +39,9 @@ describe('Preparing an IAGARB pedigree', () => {
         rabbit('4', 'Willow'),
       ],
     }
-    const result = prepare(herd, '1')!
+    const result = preparePedigree(herd, '1')!
     expect(result.cycle).toBe(false)
-    expect(result.base.ancestors.slice(0, 6).map((a) => a.tattoo)).toEqual([
+    expect(result.pedigree.ancestors.slice(0, 6).map((a) => a.tattoo)).toEqual([
       '2',
       '3',
       '4',
@@ -27,7 +49,6 @@ describe('Preparing an IAGARB pedigree', () => {
       '4',
       '',
     ])
-    expect(result.choices.map((r) => r.id)).toEqual(['4'])
   })
   it('stops at a repeated ID, leaving valid branches intact without changing imported links', () => {
     const herd = {
@@ -40,9 +61,9 @@ describe('Preparing an IAGARB pedigree', () => {
       ],
     }
     const original = structuredClone(herd)
-    const result = prepare(herd, '1')!
+    const result = preparePedigree(herd, '1')!
     expect(result.cycle).toBe(true)
-    expect(result.base.ancestors.map((a) => a.tattoo)).toEqual([
+    expect(result.pedigree.ancestors.map((a) => a.tattoo)).toEqual([
       '2',
       '3',
       '',
@@ -58,7 +79,6 @@ describe('Preparing an IAGARB pedigree', () => {
       '',
       '',
     ])
-    expect(result.choices.map((r) => r.id)).toEqual(['4'])
     expect(herd).toEqual(original)
   })
   it('keeps ambiguous names as text and fills unique name-only references', () => {
@@ -71,9 +91,9 @@ describe('Preparing an IAGARB pedigree', () => {
         rabbit('4', 'Snow'),
       ],
     }
-    const result = prepare(herd, '1')!
-    expect(result.base.ancestors[0]).toMatchObject({ name: 'Twin', tattoo: '' })
-    expect(result.base.ancestors[1]).toMatchObject({ name: 'Snow', tattoo: '4' })
+    const result = preparePedigree(herd, '1')!
+    expect(result.pedigree.ancestors[0]).toMatchObject({ name: 'Twin', tattoo: '' })
+    expect(result.pedigree.ancestors[1]).toMatchObject({ name: 'Snow', tattoo: '4' })
   })
   it('keeps typed parents as text even when a unique herd name matches', () => {
     const herd = {
@@ -91,7 +111,7 @@ describe('Preparing an IAGARB pedigree', () => {
         rabbit('4', 'Basil'),
       ],
     }
-    const [sire, dam, grandsire] = prepare(herd, '1')!.base.ancestors
+    const [sire, dam, grandsire] = preparePedigree(herd, '1')!.pedigree.ancestors
     expect(sire).toMatchObject({ name: 'Ash', tattoo: '' })
     expect(dam).toMatchObject({ name: 'snow', tattoo: '' })
     expect(grandsire).toMatchObject({ name: '' })
@@ -101,7 +121,10 @@ describe('Preparing an IAGARB pedigree', () => {
       ...emptyHerd(),
       rabbits: [{ ...rabbit('1', 'Kit', '99'), sireName: 'Ash' }, rabbit('2', 'Ash')],
     }
-    expect(prepare(herd, '1')!.base.ancestors[0]).toMatchObject({ name: 'Ash', tattoo: '' })
-    expect(prepare(herd, '99')).toBeNull()
+    expect(preparePedigree(herd, '1')!.pedigree.ancestors[0]).toMatchObject({
+      name: 'Ash',
+      tattoo: '',
+    })
+    expect(preparePedigree(herd, '99')).toBeNull()
   })
 })
