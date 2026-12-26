@@ -99,6 +99,7 @@ export function blank(herd: Herd, kind: Kind): Row {
   const ids = herd[kind].map((row) => row.id)
   // Never let a newly generated ID adopt an unresolved imported reference.
   if (kind === 'rabbits') {
+    if (herd.highestDeletedRabbitId) ids.push(String(herd.highestDeletedRabbitId))
     for (const r of [...herd.rabbits, ...herd.litters]) ids.push(r.sireId, r.damId)
     for (const w of herd.wool) ids.push(w.rabbitId, w.rabbitId.replace(/^-(?=\d+$)/, ''))
   }

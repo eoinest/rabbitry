@@ -13,6 +13,12 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
 - Choose **Import file** on the empty screen or use the arrow menu above the list. Confirm the counts before replacing a herd.
 
+## Cage labels
+
+Sign in, open a rabbit and choose **QR code → Download PNG**. The printable label includes the rabbit’s name. Scanning the code opens `/<userId>/<rabbitId>` and prompts you to sign in if needed, then returns to the rabbit. Only the owning account can open the record. The code omits search terms and filters.
+
+Check your labels after replacing the herd because an imported file may assign the same IDs to different rabbits.
+
 ## Navigation
 
 Rabbitry keeps the selected section, record and view in the URL. For example, `/rabbits/5/pedigree` opens rabbit 5’s pedigree and `/wool/3/edit` edits shearing 3. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as UserIdRabbitIdRouteImport } from './routes/$userId.$rabbitId'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as LittersIndexRouteImport } from './routes/litters.index'
 import { Route as LittersNewRouteImport } from './routes/litters.new'
@@ -26,6 +27,11 @@ import { Route as WoolIdEditRouteImport } from './routes/wool.$id.edit'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UserIdRabbitIdRoute = UserIdRabbitIdRouteImport.update({
+  id: '/$userId/$rabbitId',
+  path: '/$userId/$rabbitId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -91,6 +97,7 @@ const WoolIdEditRoute = WoolIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
@@ -122,6 +130,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$userId/$rabbitId'
     | '/api/$'
     | '/litters/new'
     | '/rabbits/new'
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$userId/$rabbitId'
     | '/api/$'
     | '/litters/new'
     | '/rabbits/new'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$userId/$rabbitId'
     | '/api/$'
     | '/litters/new'
     | '/rabbits/new'
@@ -185,6 +197,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  UserIdRabbitIdRoute: typeof UserIdRabbitIdRoute
   ApiSplatRoute: typeof ApiSplatRoute
   LittersNewRoute: typeof LittersNewRoute
   RabbitsNewRoute: typeof RabbitsNewRoute
@@ -206,6 +219,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$userId/$rabbitId': {
+      id: '/$userId/$rabbitId'
+      path: '/$userId/$rabbitId'
+      fullPath: '/$userId/$rabbitId'
+      preLoaderRoute: typeof UserIdRabbitIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/$': {
@@ -297,6 +317,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  UserIdRabbitIdRoute: UserIdRabbitIdRoute,
   ApiSplatRoute: ApiSplatRoute,
   LittersNewRoute: LittersNewRoute,
   RabbitsNewRoute: RabbitsNewRoute,

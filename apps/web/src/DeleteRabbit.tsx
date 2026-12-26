@@ -23,6 +23,9 @@ export function removeRabbit(herd: Herd, id: string): Herd {
     litters: herd.litters.map(unlink),
     wool: herd.wool.map((w) => (w.rabbitId === id ? { ...w, rabbitId: '' } : w)),
   }
+  // A printed cage label may outlive the record. Reserve its number for future additions.
+  if (Number.isSafeInteger(+id) && +id > (herd.highestDeletedRabbitId ?? 0))
+    next.highestDeletedRabbitId = +id
   // Rebuild the retained source too, so a JSON backup cannot resurrect the removed record.
   if (herd.originalXml) next.originalXml = exportXml(next)
   return next

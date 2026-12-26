@@ -10,6 +10,8 @@ const user = {
   email: 'finch@example.com',
   picture: 'https://lh3.googleusercontent.com/a/finch',
 }
+// A printed URL must keep working across releases for the same Google subject.
+const id = '5ea837713e61d9db035105e53d5a586b'
 const data = { rabbits: [], litters: [], wool: [] }
 const login = {
   async begin(state: string) {
@@ -82,7 +84,7 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
   const headers = { origin, cookie, 'content-type': 'application/json' }
   assert.deepEqual(await (await api('session', { headers })).json(), {
     configured: true,
-    user: { name: user.name, email: user.email, picture: user.picture },
+    user: { id, name: user.name, email: user.email, picture: user.picture },
   })
   const put = (payload: unknown, source = origin) =>
     api('herd', {
@@ -120,10 +122,41 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
   assert.deepEqual(await initial(cookie), {
     session: {
       configured: true,
-      user: { name: user.name, email: user.email, picture: user.picture },
+      user: { id, name: user.name, email: user.email, picture: user.picture },
     },
     snapshot: { version: 1, data },
   })
   assert.equal((await api('logout', { method: 'POST', headers })).status, 204)
   assert.equal((await api('herd', { headers })).status, 401)
+})
+
+test('login remembers an app destination through OAuth and rejects outside redirects', async () => {
+  const { api } = start()
+  async function signIn(returnTo: string) {
+    const begin = await api('login?' + new URLSearchParams({ returnTo }))
+    const external = new URL(begin.headers.get('location')!)
+    assert.deepEqual([...external.searchParams.keys()], ['state'])
+    const cookie = begin.headers.get('set-cookie')!.split(';')[0]
+    const done = await api('callback?code=test-code&state=' + external.searchParams.get('state'), {
+      headers: { cookie },
+    })
+    assert.equal(done.status, 302)
+    return done.headers.get('location')
+  }
+
+  for (const path of ['/' + id + '/A%2FB', '/wool/3/edit?q=12:30&filter=review#notes']) {
+    assert.equal(await signIn(path), path)
+  }
+  for (const path of [
+    'https://example.com',
+    '//example.com',
+    '/\\example.com',
+    '/..//example.com',
+    'javascript:alert(1)',
+    '/api/login',
+    '/api/callback',
+    '/' + 'a'.repeat(4096),
+  ]) {
+    assert.equal(await signIn(path), '/')
+  }
 })

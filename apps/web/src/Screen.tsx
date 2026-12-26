@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useHydrated, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useHydrated, useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { ArrowLeft, Plus, Rabbit, Layers, Scissors } from 'lucide-react'
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { Editor } from './Editor'
@@ -8,7 +8,7 @@ import { Records, Detail, sections, initialList } from './Records'
 import { DataMenu } from './DataMenu'
 import { useRegister } from './Register'
 import { AccountMenu } from './AccountMenu'
-import { lists, recordParams } from './paths'
+import { lists, loginHref, rabbitTarget } from './paths'
 
 const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors }
 
@@ -145,8 +145,18 @@ function Missing({ kind }: { kind: Kind }) {
   )
 }
 
-export function RabbitPage({ id }: { id: string }) {
-  const { herd, issues } = useRegister()
+export function RabbitPage({ id, userId }: { id: string; userId: string }) {
+  const { herd, issues, user } = useRegister()
+  const href = useLocation({ select: (location) => location.href })
+  if (userId !== user.id)
+    return (
+      <main className="p-10 text-center">
+        Record not found in this account.{' '}
+        <a className="link" href={loginHref(href)}>
+          Sign in with another account
+        </a>
+      </main>
+    )
   if (!herd.rabbits.some((row) => row.id === id)) return <Missing kind="rabbits" />
   return (
     <Frame kind="rabbits" detail>
@@ -162,14 +172,14 @@ export function PedigreePage({ id }: { id: string }) {
 }
 
 export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
-  const { herd, busy, issues, commit } = useRegister()
+  const { herd, busy, issues, commit, user } = useRegister()
   const [error, setError] = useState('')
   const hydrated = useHydrated()
   const navigate = useNavigate()
   if (id && !herd[kind].some((row) => row.id === id)) return <Missing kind={kind} />
   function back() {
     if (id && kind === 'rabbits')
-      return navigate({ to: '/rabbits/$id', params: recordParams(id), search: true, replace: true })
+      return navigate({ ...rabbitTarget(user.id, id), search: true, replace: true })
     return navigate({ to: lists[kind], search: true, replace: true })
   }
   async function save(data: Herd) {
@@ -178,8 +188,7 @@ export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
       await commit(data)
       if (kind === 'rabbits' && (!id || data.rabbits.some((r) => r.id === id))) {
         await navigate({
-          to: '/rabbits/$id',
-          params: recordParams(id || data.rabbits.at(-1)!.id),
+          ...rabbitTarget(user.id, id || data.rabbits.at(-1)!.id),
           search: true,
           replace: true,
         })

@@ -36,6 +36,7 @@ export interface Herd {
   litters: Litter[]
   wool: Wool[]
   originalXml?: string
+  highestDeletedRabbitId?: number
 }
 export const emptyHerd = (): Herd => ({ rabbits: [], litters: [], wool: [] })
 export const newAnimal = (id: string): Animal => ({
@@ -72,6 +73,11 @@ export function isHerd(value: unknown): value is Herd {
   if (typeof value !== 'object' || !value) return false
   const data = Object.fromEntries(Object.entries(value))
   if (typeof (data.originalXml ?? '') !== 'string') return false
+  if (
+    data.highestDeletedRabbitId !== undefined &&
+    !Number.isSafeInteger(data.highestDeletedRabbitId)
+  )
+    return false
   for (const [key, model] of Object.entries({
     rabbits: newAnimal(''),
     litters: {

@@ -20,7 +20,7 @@ test('the server requires sign-in before showing the register or a record URL', 
     expect(html).not.toContain('Add rabbit')
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
       'href',
-      '/api/login',
+      path === '/' ? '/api/login' : '/api/login?returnTo=' + encodeURIComponent(path),
     )
     await expect(page.getByRole('button')).toHaveCount(0)
     await expect(page.getByRole('textbox')).toHaveCount(0)
@@ -70,6 +70,9 @@ test('an expired session returns to sign-in on save', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
   await expect(page.getByRole('textbox')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Sign in with Google' }).click()
+  await expect(page).toHaveURL(/\/rabbits\/new$/)
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
 })
 
 test('import a herd, download a pedigree PDF and reload the saved records', async ({ page }) => {
