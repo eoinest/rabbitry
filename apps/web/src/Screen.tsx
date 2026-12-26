@@ -133,7 +133,7 @@ export function ListPage({ kind }: { kind: Kind }) {
   )
 }
 
-function Missing({ kind }: { kind: Kind }) {
+export function Missing({ kind }: { kind: Kind }) {
   return (
     <main className="p-10 text-center">
       Record not found.{' '}

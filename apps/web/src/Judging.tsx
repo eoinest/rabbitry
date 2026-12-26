@@ -2,7 +2,8 @@ import { Link } from '@tanstack/react-router'
 import { ChevronDown } from 'lucide-react'
 import { formatDate, POINT_KEYS, type Points } from '@pedigree/iagarb'
 import { judgingFields, judgingKeys, type Animal } from '@rabbitry/core/model'
-import { recordParams } from './paths'
+import { rabbitTarget } from './paths'
+import { useRegister } from './Register'
 
 export const pointLabels: Record<keyof Points, string> = {
   w: 'Weight',
@@ -16,6 +17,7 @@ export const pointLabels: Record<keyof Points, string> = {
 }
 
 export function Judging({ rabbit }: { rabbit: Animal }) {
+  const { user } = useRegister()
   const { judging = {}, points } = rabbit
   const scores = POINT_KEYS.filter((key) => points[key])
   const fields = judgingKeys.filter((key) => judging[key])
@@ -61,8 +63,7 @@ export function Judging({ rabbit }: { rabbit: Animal }) {
       )}
       <Link
         className="link mb-3 inline-flex items-center"
-        to="/rabbits/$id/edit"
-        params={recordParams(rabbit.id)}
+        {...rabbitTarget(user.id, rabbit.id, 'edit')}
         search
         hash="judging"
       >

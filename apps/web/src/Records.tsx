@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { createPaths, rabbitTarget, recordParams, recordTarget } from './paths'
+import { createPaths, rabbitTarget, recordTarget } from './paths'
 import { useRegister } from './Register'
 import { RabbitExport } from './RabbitExport'
 import { Judging } from './Judging'
@@ -244,8 +244,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
         <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
           <Link
             className="btn h-11 min-w-28 max-sm:flex-1"
-            to="/rabbits/$id/edit"
-            params={recordParams(id)}
+            {...rabbitTarget(user.id, id, 'edit')}
             search
           >
             Edit

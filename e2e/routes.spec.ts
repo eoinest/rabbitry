@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { signIn, waitForAccount } from './signIn'
 import { importTestHerd } from './importTestHerd'
@@ -12,14 +13,19 @@ test('URLs retain search, filters, records, and browser history', async ({ page 
   await expect(page).toHaveURL(/q=FL05/)
   await page.getByRole('link', { name: /Poppy/ }).click()
   await expect(page).toHaveURL(/\/[a-f0-9]{32}\/5\?/)
-  expect(new URL(page.url()).searchParams.get('q')).toBe('FL05')
-  expect(new URL(page.url()).searchParams.get('filter')).toBe('active')
+  const record = new URL(page.url())
+  expect(record.searchParams.get('q')).toBe('FL05')
+  expect(record.searchParams.get('filter')).toBe('active')
   await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page).toHaveURL(
+    record.origin + record.pathname.replace(/\/5$/, '/rabbits/5/edit') + record.search,
+  )
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Poppy')
   await page.reload()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Poppy')
   await waitForAccount(page)
   await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page).toHaveURL(record.href)
   await page.getByRole('link', { name: 'Rabbits', exact: true }).last().click()
   await expect(search).toHaveValue('FL05')
   await page.goBack()
@@ -140,12 +146,18 @@ test('a second account cannot read a record by URL or change the first accountâ€
     await second.reload()
     await expect(second.getByRole('heading', { name: 'Second herd' })).toBeVisible()
     await waitForAccount(second)
-    // Both accounts now have a rabbit with ID 1. The link must never select the wrong one.
-    const otherUrl = new URL('1', page.url())
-    expect(new URL(second.url()).pathname).not.toBe(otherUrl.pathname)
-    await second.goto(otherUrl.href)
-    await expect(second.getByText(/Record not found/)).toBeVisible()
-    await expect(second.getByRole('heading', { name: /Second herd|Basil/ })).toHaveCount(0)
+    // Both accounts have a rabbit with ID 1. A foreign URL must not open either one.
+    const own = new URL(second.url())
+    expect(own.pathname).toMatch(/^\/[a-f0-9]{32}\/1$/)
+    const foreign = new URL('1', page.url()).href
+    expect(foreign).not.toBe(own.href)
+    const older = foreign.replace(/\/1$/, '/rabbits/1')
+    for (const url of [foreign, older, older + '/edit']) {
+      await second.goto(url)
+      await expect(second.getByText(/Record not found/)).toBeVisible()
+      await expect(second.getByRole('button', { name: /Save|Export$/ })).toHaveCount(0)
+      await expect(second.getByText('Second herd')).toHaveCount(0)
+    }
     const first = await page.reload()
     await waitForAccount(page)
     expect(await first?.text()).not.toContain('Second herd')
@@ -155,9 +167,42 @@ test('a second account cannot read a record by URL or change the first accountâ€
   }
 })
 
+test('old rabbit bookmarks keep the view and filters and a new link survives sign-in', async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ 'x-test-account': randomUUID() })
+  await signIn(page)
+  await importTestHerd(page)
+  const path = await page.getByRole('link', { name: /Poppy/ }).getAttribute('href')
+  expect(path).toMatch(/^\/[a-f0-9]{32}\/5$/)
+  const older = path!.replace(/\/5$/, '/rabbits/5')
+  await page.goto(older)
+  await expect(page).toHaveURL(path!)
+  await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+  for (const view of ['', '/edit']) {
+    const suffix = view + '?q=FL05&filter=active'
+    const response = await page.goto('/rabbits/5' + suffix)
+    expect(response?.request().redirectedFrom()).toBeTruthy()
+    await expect(page).toHaveURL((view ? older : path) + suffix)
+  }
+  const bookmark = page.url()
+  await page.context().clearCookies()
+  await page.goto(bookmark)
+  await expect(page.getByText('Poppy')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Sign in with Google' }).click()
+  await expect(page).toHaveURL(bookmark)
+  await expect(page.getByLabel('Name', { exact: true }).first()).toHaveValue('Poppy')
+})
+
 test('the former pedigree page is no longer routed', async ({ page }) => {
   await signIn(page)
-  const response = await page.goto('/rabbits/5/pedigree')
-  expect(response?.status()).toBe(404)
-  await expect(page.getByText(/Page not found/)).toBeVisible()
+  await importTestHerd(page)
+  await page.getByRole('link', { name: /Poppy/ }).click()
+  await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+  const owner = new URL(page.url()).pathname.split('/')[1]
+  for (const path of ['/rabbits/5/pedigree', `/${owner}/rabbits/5/pedigree`]) {
+    const response = await page.goto(path)
+    expect(response?.status()).toBe(404)
+    await expect(page.getByText(/Page not found/)).toBeVisible()
+  }
 })

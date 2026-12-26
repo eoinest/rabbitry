@@ -25,7 +25,7 @@ Check your labels after replacing the herd because an imported file may assign t
 
 ## Navigation
 
-Rabbitry keeps the selected section, record and view in the URL. For example, `/rabbits/5/edit` edits rabbit 5 and `/wool/3/edit` edits shearing 3. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
+Rabbitry keeps the selected section, record and view in the URL. Rabbit pages use `/{userId}/{rabbitId}` and edits use `/{userId}/rabbits/{rabbitId}/edit`. Older `/{userId}/rabbits/{rabbitId}` links keep the original account. Unscoped `/rabbits/{rabbitId}` links open within the signed-in account. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
 
 ## Storage and backups
 
