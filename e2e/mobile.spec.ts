@@ -19,7 +19,7 @@ test('navigation fits a phone with sign-in enabled', async ({ page }) => {
   await fits()
 })
 
-test('the account photo fits beside sign out and falls back to an initial', async ({
+test('the account photo fits in the header and falls back to an initial', async ({
   page,
   browser,
 }) => {
@@ -32,7 +32,8 @@ test('the account photo fits beside sign out and falls back to an initial', asyn
   await expect
     .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0)
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Account' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden()
   expect(await page.locator('body').evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375)
 
   // Give the failed request a fresh image cache, keeping the same signed-in session.
@@ -57,6 +58,32 @@ test.describe('touch workflows', () => {
   test.beforeEach(async ({ page }) => {
     await signIn(page)
     await importTestHerd(page)
+  })
+
+  test('account slides over the register without navigating or clearing the search', async ({
+    page,
+  }) => {
+    const search = page.getByLabel('Search records')
+    await search.fill('German')
+    await expect(page).toHaveURL(/q=German/)
+    const position = () => page.evaluate(() => [location.href, history.length, window.scrollY])
+    await page.evaluate(() => window.scrollTo(0, 20))
+    const before = await position()
+    const account = page.getByRole('button', { name: 'Account' })
+    // Tap the visible part without scrolling the header back into view.
+    const box = (await account.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    const panel = page.getByRole('dialog', { name: 'Account' })
+    await expect.poll(() => panel.boundingBox()).toEqual({ x: 0, y: 0, width: 320, height: 640 })
+    await expect(panel.getByText('sample@example.org')).toBeVisible()
+    expect(await position()).toEqual(before)
+    await panel.getByRole('button', { name: 'Back' }).tap()
+    await expect(panel).toBeHidden()
+    await expect(search).toHaveValue('German')
+    expect(await position()).toEqual(before)
+    await account.tap()
+    await panel.getByRole('button', { name: 'Sign out' }).tap()
+    await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
   })
 
   test('return to the filtered herd and switch between dated records', async ({ page }) => {

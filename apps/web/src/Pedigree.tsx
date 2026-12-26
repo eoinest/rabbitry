@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useHydrated } from '@tanstack/react-router'
 import { recordParams } from './paths'
 import { ANCESTOR_SLOTS, buildPedigree, emptyAncestor, type Pedigree } from '@pedigree/iagarb'
 import type { Herd } from '@rabbitry/core/model'
@@ -73,6 +73,7 @@ export function prepare(herd: Herd, id: string) {
 }
 
 export function PedigreeView({ herd, id }: Props) {
+  const hydrated = useHydrated()
   const prepared = useMemo(() => prepare(herd, id), [herd, id])
   const [draft, setDraft] = useState<Pedigree | null>(null)
   const [busy, setBusy] = useState(false)
@@ -124,7 +125,7 @@ export function PedigreeView({ herd, id }: Props) {
             )}
             <button
               type="button"
-              disabled={busy || !value}
+              disabled={!hydrated || busy || !value}
               onClick={download}
               className="flex h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 sm:h-10 sm:pr-5 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
             >

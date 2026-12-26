@@ -6,4 +6,5 @@ export async function importTestHerd(page: Page) {
   await page.getByRole('button', { name: 'Import file' }).click()
   await page.locator('input[type=file]').setInputFiles(fixture)
   await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.waitForURL('**/rabbits')
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from './signIn'
+import { signIn, waitForAccount } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
 test('URLs retain search, filters, records, and browser history', async ({ page }) => {
@@ -7,7 +7,9 @@ test('URLs retain search, filters, records, and browser history', async ({ page 
   await importTestHerd(page)
   const search = page.getByLabel('Search records')
   await page.getByRole('button', { name: 'Active', exact: true }).click()
+  await expect(page).toHaveURL(/filter=active/)
   await search.fill('FL05')
+  await expect(page).toHaveURL(/q=FL05/)
   await page.getByRole('link', { name: /Poppy/ }).click()
   await expect(page).toHaveURL(/\/rabbits\/5\?/)
   expect(new URL(page.url()).searchParams.get('q')).toBe('FL05')
@@ -16,6 +18,7 @@ test('URLs retain search, filters, records, and browser history', async ({ page 
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Poppy')
   await page.reload()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Poppy')
+  await waitForAccount(page)
   await page.getByRole('button', { name: 'Cancel' }).click()
   await page.getByRole('link', { name: 'Rabbits', exact: true }).last().click()
   await expect(search).toHaveValue('FL05')
@@ -48,8 +51,7 @@ test('account HTML includes saved records without a client data request and sign
   const response = await page.reload()
   expect(response?.headers()['cache-control']).toContain('no-store')
   expect(await response?.text()).toMatch(/<h1[^>]*>Poppy<\/h1>/)
-  // Exercise client navigation once the SSR page has hydrated.
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+  await waitForAccount(page)
   await page.getByRole('link', { name: 'Pedigree' }).click()
   await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible()
   await page.getByRole('link', { name: 'Back' }).click()
@@ -78,6 +80,7 @@ test('account HTML includes saved records without a client data request and sign
   expect(await rejected.text()).toContain('Your session expired')
   await anon.close()
 
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Poppy/ })).toHaveCount(0)
@@ -97,6 +100,7 @@ test('litter and wool edits are addressable and persist on reload', async ({ pag
     await expect(page.getByLabel(field, { exact: true })).toBeVisible()
     await page.reload()
     await expect(page.getByLabel(field, { exact: true })).toBeVisible()
+    await waitForAccount(page)
     await page.getByLabel('Notes').fill(section + ' notes')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByRole('heading', { name: new RegExp(section) })).toBeVisible()
@@ -117,7 +121,7 @@ test('a second account cannot read a record by URL or change the first accountâ€
   const second = await browser.newPage()
   try {
     await second.goto(new URL('/api/login', page.url()).href)
-    await expect(second.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+    await waitForAccount(second)
     const response = await second.request.get(page.url())
     const html = await response.text()
     expect(html).toContain('Record not found')
@@ -128,9 +132,9 @@ test('a second account cannot read a record by URL or change the first accountâ€
     await expect(second.getByRole('heading', { name: 'Second herd' })).toBeVisible()
     await second.reload()
     await expect(second.getByRole('heading', { name: 'Second herd' })).toBeVisible()
-    await expect(second.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+    await waitForAccount(second)
     const first = await page.reload()
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+    await waitForAccount(page)
     expect(await first?.text()).not.toContain('Second herd')
     await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
   } finally {

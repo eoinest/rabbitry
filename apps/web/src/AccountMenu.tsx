@@ -1,0 +1,124 @@
+import { ArrowLeft, LogOut } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { useHydrated } from '@tanstack/react-router'
+import { useServerFn } from '@tanstack/react-start'
+import { useRegister } from './Register'
+import { signOut } from './herd.functions'
+
+export function AccountMenu() {
+  const { user } = useRegister()
+  const hydrated = useHydrated()
+  const logout = useServerFn(signOut)
+  const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [open, setOpen] = useState(false)
+  const [failedPhoto, setFailedPhoto] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const name = user.name.trim() || user.email
+  const avatar =
+    user.picture && !failedPhoto ? (
+      <img
+        src={user.picture}
+        referrerPolicy="no-referrer"
+        alt=""
+        className="size-full object-cover"
+        ref={(image) => {
+          // A server-rendered image can fail before React attaches the error handler.
+          if (image?.complete && !image.naturalWidth) setFailedPhoto(true)
+        }}
+        onError={() => setFailedPhoto(true)}
+      />
+    ) : (
+      Array.from(name)[0]?.toUpperCase()
+    )
+
+  async function handleSignOut() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await logout()
+      location.replace('/')
+    } catch {
+      setBusy(false)
+      setError('Could not sign out. Try again.')
+    }
+  }
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        disabled={!hydrated}
+        aria-label="Account"
+        aria-haspopup="dialog"
+        aria-controls={id}
+        aria-expanded={open}
+        className="grid size-11 place-items-center rounded-full hover:bg-neutral-100"
+        onClick={() => {
+          setError('')
+          dialog.current?.showModal()
+          dialog.current?.focus({ preventScroll: true })
+          setOpen(true)
+        }}
+      >
+        <span className="avatar size-8 text-sm" role="img" aria-label={name}>
+          {avatar}
+        </span>
+      </button>
+      <dialog
+        id={id}
+        ref={dialog}
+        aria-label="Account"
+        className="account-menu outline-none!"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close()
+        }}
+        onClose={() => {
+          setOpen(false)
+          trigger.current?.focus({ preventScroll: true })
+        }}
+      >
+        <div className="min-h-full px-4 sm:px-2 sm:py-2">
+          <div className="flex h-14 items-center gap-1 border-b border-neutral-100 sm:hidden">
+            <button
+              aria-label="Back"
+              className="-ml-3 grid size-11 place-items-center rounded-full hover:bg-neutral-100"
+              onClick={() => dialog.current?.close()}
+            >
+              <ArrowLeft size={19} />
+            </button>
+            <h2 className="font-semibold tracking-tight">Account</h2>
+          </div>
+          <div className="flex items-center gap-3 py-6 sm:px-3 sm:py-3">
+            <span className="avatar size-12 sm:size-10 sm:text-sm" aria-hidden="true">
+              {avatar}
+            </span>
+            <div className="min-w-0 wrap-anywhere">
+              {user.name && <p className="font-medium sm:text-sm">{user.name}</p>}
+              <p className="mt-0.5 text-sm text-neutral-500 sm:text-xs">{user.email}</p>
+            </div>
+          </div>
+          <div className="border-t border-neutral-100 pt-2">
+            <button
+              className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
+              disabled={busy}
+              onClick={handleSignOut}
+            >
+              <LogOut size={17} />
+              {busy ? 'Signing out…' : 'Sign out'}
+            </button>
+            {error && (
+              <p role="alert" className="px-3 py-2 text-sm text-red-700">
+                {error}
+              </p>
+            )}
+          </div>
+        </div>
+      </dialog>
+    </>
+  )
+}

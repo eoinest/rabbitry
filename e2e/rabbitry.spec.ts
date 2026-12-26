@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { signIn } from './signIn'
+import { signIn, waitForAccount } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
 async function expectEmptyHerd(page: Page) {
@@ -34,6 +34,34 @@ test('signing in opens an empty account', async ({ page }) => {
   await expectEmptyHerd(page)
 })
 
+test('the account dropdown closes on Escape and outside clicks and allows a retry', async ({
+  page,
+}) => {
+  await signIn(page)
+  const account = page.getByRole('button', { name: 'Account' })
+  const menu = page.getByRole('dialog', { name: 'Account' })
+  await expect(page.getByText(/Signed in as/)).toHaveCount(0)
+  await account.click()
+  await expect(menu.getByText('Sample', { exact: true })).toBeVisible()
+  await expect(menu.getByText('sample@example.org')).toBeVisible()
+  const avatar = (await account.boundingBox())!
+  const dropdown = (await menu.boundingBox())!
+  expect(dropdown.y).toBeGreaterThanOrEqual(avatar.y + avatar.height)
+  expect(dropdown.x + dropdown.width).toBeCloseTo(avatar.x + avatar.width, 0)
+  await page.keyboard.press('Escape')
+  await expect(account).toBeFocused()
+  await account.click()
+  await page.mouse.click(10, 100)
+  await expect(menu).toBeHidden()
+  await account.click()
+  await page.route('**/_serverFn/**', (route) => route.abort(), { times: 1 })
+  const signOut = menu.getByRole('button', { name: 'Sign out' })
+  await signOut.click()
+  await expect(menu.getByRole('alert')).toBeVisible()
+  await signOut.click()
+  await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
+})
+
 test('an expired session returns to sign-in on save', async ({ page }) => {
   await signIn(page)
   await page.getByText('Add rabbit').click()
@@ -61,6 +89,7 @@ test('import a herd, download a pedigree PDF and reload the saved records', asyn
   expect(Buffer.concat(chunks).toString('ascii', 0, 5)).toBe('%PDF-')
   await page.reload()
   await expect(page.getByLabel('Name', { exact: true }).first()).toHaveValue('Poppy')
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
   await page.getByRole('link', { name: 'Back' }).click()
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
 })
@@ -76,7 +105,8 @@ test('account record persists and can be deleted', async ({ page }) => {
   expect(await page.evaluate(() => indexedDB.databases())).toEqual([])
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
-  await page.getByText('Edit', { exact: true }).click()
+  await waitForAccount(page)
+  await page.getByRole('link', { name: 'Edit' }).click()
   await page.getByRole('button', { name: 'Delete rabbit' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete rabbit' }).click()
   await expectEmptyHerd(page)
@@ -116,7 +146,7 @@ test('Account edits keep the draft when another tab saves first', async ({ page 
   await page.getByRole('heading', { name: 'Cloud' }).waitFor()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Cloud' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+  await waitForAccount(page)
   await page.getByText('Edit', { exact: true }).click()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Cloud')
   const other = await page.context().newPage()

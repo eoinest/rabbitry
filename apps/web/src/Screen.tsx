@@ -1,44 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useHydrated, useNavigate, useSearch } from '@tanstack/react-router'
-import { useServerFn } from '@tanstack/react-start'
-import { ArrowLeft, LogOut, Plus, Rabbit, Layers, Scissors } from 'lucide-react'
+import { ArrowLeft, Plus, Rabbit, Layers, Scissors } from 'lucide-react'
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { Editor } from './Editor'
 import { PedigreeView } from './Pedigree'
 import { Records, Detail, sections, initialList } from './Records'
 import { DataMenu } from './DataMenu'
-import { useRegister, type User } from './Register'
-import { signOut } from './herd.functions'
+import { useRegister } from './Register'
+import { AccountMenu } from './AccountMenu'
 import { lists, recordParams } from './paths'
-
-function UserIcon({ user }: { user: User }) {
-  const [failed, setFailed] = useState(false)
-  const name = user.name.trim() || user.email
-  return (
-    <span
-      className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-100 text-sm font-medium text-neutral-700"
-      role="img"
-      aria-label={name}
-      title={user.email}
-    >
-      {user.picture && !failed ? (
-        <img
-          src={user.picture}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="size-full object-cover"
-          ref={(image) => {
-            // The photo may have failed before hydration attached the error handler.
-            if (image?.complete && !image.naturalWidth) setFailed(true)
-          }}
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        Array.from(name)[0]?.toUpperCase()
-      )}
-    </span>
-  )
-}
 
 const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors }
 
@@ -70,10 +40,7 @@ function Frame({
   detail?: boolean
   children: ReactNode
 }) {
-  const { user, empty } = useRegister()
-  const [error, setError] = useState('')
-  const hydrated = useHydrated()
-  const logout = useServerFn(signOut)
+  const { empty } = useRegister()
   return (
     <div className={!empty && !editing ? 'with-tabs' : ''}>
       <header className={`border-b border-neutral-100 ${editing ? 'max-sm:hidden' : ''}`}>
@@ -112,34 +79,12 @@ function Frame({
           )}
           <div className="ml-auto flex items-center gap-1">
             {!empty && !editing && <Transfer choose={false} />}
-            <UserIcon user={user} />
-            <button
-              className="soft w-10 px-2 sm:w-auto"
-              disabled={!hydrated}
-              title="Sign out"
-              onClick={async () => {
-                try {
-                  await logout()
-                  location.replace('/')
-                } catch (e) {
-                  setError(String(e))
-                }
-              }}
-            >
-              <LogOut className="sm:hidden" size={17} aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">Sign out</span>
-            </button>
+            <AccountMenu />
           </div>
         </div>
       </header>
       <main className={`mx-auto max-w-5xl px-4 sm:px-6 sm:py-12 ${editing ? 'pb-6' : 'py-5'}`}>
-        {error && (
-          <p role="alert" className="mb-4 text-sm text-red-700">
-            {error}
-          </p>
-        )}
         {children}
-        <footer className="mt-10 text-xs text-neutral-500">Signed in as {user.email}</footer>
       </main>
     </div>
   )
