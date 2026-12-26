@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useHydrated, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useHydrated, useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { ArrowLeft, Plus, Rabbit, Layers, Scissors } from 'lucide-react'
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { Editor } from './Editor'
-import { PedigreeView } from './Pedigree'
 import { Records, Detail, sections, initialList } from './Records'
 import { DataMenu } from './DataMenu'
 import { useRegister } from './Register'
 import { AccountMenu } from './AccountMenu'
-import { lists, rabbitTarget } from './paths'
+import { lists, loginHref, rabbitTarget } from './paths'
 
 const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors }
 
@@ -145,8 +144,18 @@ export function Missing({ kind }: { kind: Kind }) {
   )
 }
 
-export function RabbitPage({ id }: { id: string }) {
-  const { herd, issues } = useRegister()
+export function RabbitPage({ id, userId }: { id: string; userId: string }) {
+  const { herd, issues, user } = useRegister()
+  const href = useLocation({ select: (location) => location.href })
+  if (userId !== user.id)
+    return (
+      <main className="p-10 text-center">
+        Record not found in this account.{' '}
+        <a className="link" href={loginHref(href)}>
+          Sign in with another account
+        </a>
+      </main>
+    )
   if (!herd.rabbits.some((row) => row.id === id)) return <Missing kind="rabbits" />
   return (
     <Frame kind="rabbits" detail>
@@ -155,14 +164,8 @@ export function RabbitPage({ id }: { id: string }) {
   )
 }
 
-export function PedigreePage({ id }: { id: string }) {
-  const { herd } = useRegister()
-  if (!herd.rabbits.some((row) => row.id === id)) return <Missing kind="rabbits" />
-  return <PedigreeView key={id} herd={herd} id={id} />
-}
-
 export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
-  const { user, herd, busy, issues, commit } = useRegister()
+  const { herd, busy, issues, commit, user } = useRegister()
   const [error, setError] = useState('')
   const hydrated = useHydrated()
   const navigate = useNavigate()

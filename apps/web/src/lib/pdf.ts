@@ -8,9 +8,9 @@ export async function downloadPedigreePdf(pedigree: Pedigree) {
       if (!r.ok) throw new Error('Template missing')
       return r.arrayBuffer()
     })
-    .catch((error) => {
+    .catch(() => {
       template = null
-      throw error
+      throw new Error('Could not load the IAGARB form. Try again.')
     })
   const [{ renderPedigreePdf }, form] = await Promise.all([
     import('@pedigree/iagarb/pdf'),

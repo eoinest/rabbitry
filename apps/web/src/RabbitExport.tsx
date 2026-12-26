@@ -1,0 +1,192 @@
+import { useRef, useState } from 'react'
+import { useHydrated, useRouter } from '@tanstack/react-router'
+import { ArrowLeft, ChevronRight, Download, FileText, QrCode, Share, X } from 'lucide-react'
+import { label, type Animal } from '@rabbitry/core/model'
+import { rabbitTarget } from './paths'
+import { preparePedigree } from './lib/pedigree'
+import { downloadPedigreePdf } from './lib/pdf'
+import { useRegister } from './Register'
+
+async function cageLabel(url: string, name: string) {
+  const { encode } = await import('uqr')
+  const { data, size } = encode(url, { ecc: 'Q', border: 4 })
+  // Use whole pixels for every module, including the white margin around the code.
+  const scale = Math.ceil(1000 / size)
+  const width = size * scale
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = width + 120
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, width, canvas.height)
+  ctx.fillStyle = 'black'
+  data.forEach((row, y) =>
+    row.forEach((dark, x) => {
+      if (dark) ctx.fillRect(x * scale, y * scale, scale, scale)
+    }),
+  )
+  ctx.font = 'bold 84px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText(name, width / 2, width + 64, width - 80)
+  return canvas.toDataURL('image/png')
+}
+
+export function RabbitExport({ rabbit }: { rabbit: Animal }) {
+  const { user, herd } = useRegister()
+  const router = useRouter()
+  const hydrated = useHydrated()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [qr, setQr] = useState<{ png?: string; error?: string } | null>(null)
+  const [pdfError, setPdfError] = useState('')
+  const error = qr ? qr.error : pdfError
+  const [downloading, setDownloading] = useState(false)
+  const [cycle, setCycle] = useState(false)
+  const name = label(rabbit)
+
+  function closeExport() {
+    const panel = dialog.current
+    if (panel?.open) panel.close()
+    else panel?.hidePopover?.()
+  }
+
+  async function downloadPdf() {
+    if (downloading) return
+    setDownloading(true)
+    setCycle(false)
+    setPdfError('')
+    try {
+      const prepared = preparePedigree(herd, rabbit.id)
+      if (!prepared) throw new Error('Rabbit not found.')
+      await downloadPedigreePdf(prepared.pedigree)
+      if (prepared.cycle) setCycle(true)
+      else closeExport()
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : 'Could not create this PDF.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  async function showQr() {
+    setPdfError('')
+    setCycle(false)
+    setQr({})
+    try {
+      const { pathname } = router.buildLocation({ ...rabbitTarget(user.id, rabbit.id), search: {} })
+      const png = await cageLabel(new URL(pathname, window.location.origin).href, name)
+      // The user may already have returned to the export options while the QR library loaded.
+      setQr((current) => current && { png })
+    } catch {
+      const message =
+        'Could not create the QR code. Try again or check the length of the rabbit ID.'
+      setQr((current) => current && { error: message })
+    }
+  }
+
+  return (
+    <>
+      <button
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100 hover:bg-neutral-200"
+        aria-label="Export"
+        title="Export"
+        aria-haspopup="dialog"
+        popoverTarget="rabbit-export"
+        popoverTargetAction="show"
+        onClick={(event) => {
+          // The native popover handles early taps. Once interactive, keep focus inside the modal.
+          event.preventDefault()
+          setQr(null)
+          setCycle(false)
+          setPdfError('')
+          dialog.current?.showModal()
+        }}
+      >
+        <Share size={19} />
+      </button>
+      <dialog
+        id="rabbit-export"
+        popover="auto"
+        ref={dialog}
+        aria-labelledby="rabbit-export-title"
+        className="wrap-anywhere"
+      >
+        <div className="mb-3 flex items-center gap-2">
+          {qr && (
+            <button
+              className="soft -ml-2 shrink-0"
+              aria-label="Back to export options"
+              onClick={() => setQr(null)}
+            >
+              <ArrowLeft size={18} />
+            </button>
+          )}
+          <h2 id="rabbit-export-title" className="flex-1 text-xl font-semibold tracking-tight">
+            {qr ? 'QR code for ' : 'Export '}
+            {name}
+          </h2>
+          <button
+            className="soft -mr-2 shrink-0"
+            aria-label="Close"
+            popoverTarget="rabbit-export"
+            popoverTargetAction="hide"
+            onClick={closeExport}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        {!qr ? (
+          <>
+            <button
+              className="action min-h-12"
+              aria-label="Download IAGARB PDF"
+              disabled={!hydrated || downloading}
+              onClick={downloadPdf}
+            >
+              <FileText size={18} /> IAGARB PDF
+              <Download className="ml-auto text-neutral-500" size={16} />
+            </button>
+            <button
+              className="action min-h-12"
+              disabled={!hydrated || downloading}
+              onClick={showQr}
+            >
+              <QrCode size={18} /> QR code
+              <ChevronRight className="ml-auto text-neutral-400" size={16} />
+            </button>
+          </>
+        ) : (
+          <>
+            {qr.png && (
+              <img className="mx-auto my-3 w-60" src={qr.png} alt={name + ' cage label'} />
+            )}
+            <p className="mt-3 text-sm text-neutral-600">
+              Only you can open this record. Sign in on the scanning device if prompted.
+            </p>
+            {qr.png && (
+              <div className="mt-5 flex justify-center">
+                <a
+                  className="btn"
+                  href={qr.png}
+                  download={(name + ' - QR.png').replace(/[\\/:*?"<>|]/g, '')}
+                >
+                  <Download size={16} /> Download PNG
+                </a>
+              </div>
+            )}
+          </>
+        )}
+        {cycle && (
+          <p role="status" className="mt-3 text-sm text-amber-800">
+            The PDF leaves repeated ancestors blank where parent links form a loop.
+          </p>
+        )}
+        {error && (
+          <p className="mt-3 text-sm text-red-700" role="alert">
+            {error}
+          </p>
+        )}
+      </dialog>
+    </>
+  )
+}

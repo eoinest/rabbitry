@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHerd, newAnimal, type Animal, type Litter } from '@rabbitry/core/model'
+import { removeRabbit } from './DeleteRabbit'
 import { blank, descendants, validate } from './Editor'
 
 const sire: Animal = { ...newAnimal('1'), name: 'Ash', sex: 'male', dob: '2020-01-01' }
@@ -17,6 +18,11 @@ describe('Herd editor', () => {
   it('keeps missing parent references separate from new rabbits', () => {
     expect(blank(herd, 'rabbits').id).toBe('5')
     expect(blank(herd, 'litters').id).toBe('1')
+  })
+  it('does not reuse a printed cage URL after deleting the last rabbits', () => {
+    const saved = removeRabbit(removeRabbit({ ...emptyHerd(), rabbits: [sire, doe] }, '2'), '1')
+    expect(blank(saved, 'rabbits').id).toBe('3')
+    expect(blank(saved, 'litters').id).toBe('1')
   })
   it('excludes the subject and descendants from parent choices, including in a loop', () => {
     const unrelated = newAnimal('5')

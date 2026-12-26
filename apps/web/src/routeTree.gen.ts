@@ -22,11 +22,9 @@ import { Route as UserIdRabbitsRabbitIdRouteImport } from './routes/$userId.rabb
 import { Route as LittersIdEditRouteImport } from './routes/litters.$id.edit'
 import { Route as RabbitsIdIndexRouteImport } from './routes/rabbits.$id.index'
 import { Route as RabbitsIdEditRouteImport } from './routes/rabbits.$id.edit'
-import { Route as RabbitsIdPedigreeRouteImport } from './routes/rabbits.$id.pedigree'
 import { Route as WoolIdEditRouteImport } from './routes/wool.$id.edit'
 import { Route as UserIdRabbitsRabbitIdIndexRouteImport } from './routes/$userId.rabbits.$rabbitId.index'
 import { Route as UserIdRabbitsRabbitIdEditRouteImport } from './routes/$userId.rabbits.$rabbitId.edit'
-import { Route as UserIdRabbitsRabbitIdPedigreeRouteImport } from './routes/$userId.rabbits.$rabbitId.pedigree'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -93,11 +91,6 @@ const RabbitsIdEditRoute = RabbitsIdEditRouteImport.update({
   path: '/rabbits/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RabbitsIdPedigreeRoute = RabbitsIdPedigreeRouteImport.update({
-  id: '/rabbits/$id/pedigree',
-  path: '/rabbits/$id/pedigree',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const WoolIdEditRoute = WoolIdEditRouteImport.update({
   id: '/wool/$id/edit',
   path: '/wool/$id/edit',
@@ -115,12 +108,6 @@ const UserIdRabbitsRabbitIdEditRoute =
     path: '/edit',
     getParentRoute: () => UserIdRabbitsRabbitIdRoute,
   } as any)
-const UserIdRabbitsRabbitIdPedigreeRoute =
-  UserIdRabbitsRabbitIdPedigreeRouteImport.update({
-    id: '/pedigree',
-    path: '/pedigree',
-    getParentRoute: () => UserIdRabbitsRabbitIdRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -135,11 +122,9 @@ export interface FileRoutesByFullPath {
   '/$userId/rabbits/$rabbitId': typeof UserIdRabbitsRabbitIdRouteWithChildren
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/rabbits/$id/edit': typeof RabbitsIdEditRoute
-  '/rabbits/$id/pedigree': typeof RabbitsIdPedigreeRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
   '/rabbits/$id/': typeof RabbitsIdIndexRoute
   '/$userId/rabbits/$rabbitId/edit': typeof UserIdRabbitsRabbitIdEditRoute
-  '/$userId/rabbits/$rabbitId/pedigree': typeof UserIdRabbitsRabbitIdPedigreeRoute
   '/$userId/rabbits/$rabbitId/': typeof UserIdRabbitsRabbitIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -154,11 +139,9 @@ export interface FileRoutesByTo {
   '/wool': typeof WoolIndexRoute
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/rabbits/$id/edit': typeof RabbitsIdEditRoute
-  '/rabbits/$id/pedigree': typeof RabbitsIdPedigreeRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
   '/rabbits/$id': typeof RabbitsIdIndexRoute
   '/$userId/rabbits/$rabbitId/edit': typeof UserIdRabbitsRabbitIdEditRoute
-  '/$userId/rabbits/$rabbitId/pedigree': typeof UserIdRabbitsRabbitIdPedigreeRoute
   '/$userId/rabbits/$rabbitId': typeof UserIdRabbitsRabbitIdIndexRoute
 }
 export interface FileRoutesById {
@@ -175,11 +158,9 @@ export interface FileRoutesById {
   '/$userId/rabbits/$rabbitId': typeof UserIdRabbitsRabbitIdRouteWithChildren
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/rabbits/$id/edit': typeof RabbitsIdEditRoute
-  '/rabbits/$id/pedigree': typeof RabbitsIdPedigreeRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
   '/rabbits/$id/': typeof RabbitsIdIndexRoute
   '/$userId/rabbits/$rabbitId/edit': typeof UserIdRabbitsRabbitIdEditRoute
-  '/$userId/rabbits/$rabbitId/pedigree': typeof UserIdRabbitsRabbitIdPedigreeRoute
   '/$userId/rabbits/$rabbitId/': typeof UserIdRabbitsRabbitIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -197,11 +178,9 @@ export interface FileRouteTypes {
     | '/$userId/rabbits/$rabbitId'
     | '/litters/$id/edit'
     | '/rabbits/$id/edit'
-    | '/rabbits/$id/pedigree'
     | '/wool/$id/edit'
     | '/rabbits/$id/'
     | '/$userId/rabbits/$rabbitId/edit'
-    | '/$userId/rabbits/$rabbitId/pedigree'
     | '/$userId/rabbits/$rabbitId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -216,11 +195,9 @@ export interface FileRouteTypes {
     | '/wool'
     | '/litters/$id/edit'
     | '/rabbits/$id/edit'
-    | '/rabbits/$id/pedigree'
     | '/wool/$id/edit'
     | '/rabbits/$id'
     | '/$userId/rabbits/$rabbitId/edit'
-    | '/$userId/rabbits/$rabbitId/pedigree'
     | '/$userId/rabbits/$rabbitId'
   id:
     | '__root__'
@@ -236,11 +213,9 @@ export interface FileRouteTypes {
     | '/$userId/rabbits/$rabbitId'
     | '/litters/$id/edit'
     | '/rabbits/$id/edit'
-    | '/rabbits/$id/pedigree'
     | '/wool/$id/edit'
     | '/rabbits/$id/'
     | '/$userId/rabbits/$rabbitId/edit'
-    | '/$userId/rabbits/$rabbitId/pedigree'
     | '/$userId/rabbits/$rabbitId/'
   fileRoutesById: FileRoutesById
 }
@@ -257,7 +232,6 @@ export interface RootRouteChildren {
   UserIdRabbitsRabbitIdRoute: typeof UserIdRabbitsRabbitIdRouteWithChildren
   LittersIdEditRoute: typeof LittersIdEditRoute
   RabbitsIdEditRoute: typeof RabbitsIdEditRoute
-  RabbitsIdPedigreeRoute: typeof RabbitsIdPedigreeRoute
   WoolIdEditRoute: typeof WoolIdEditRoute
   RabbitsIdIndexRoute: typeof RabbitsIdIndexRoute
 }
@@ -355,13 +329,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RabbitsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/rabbits/$id/pedigree': {
-      id: '/rabbits/$id/pedigree'
-      path: '/rabbits/$id/pedigree'
-      fullPath: '/rabbits/$id/pedigree'
-      preLoaderRoute: typeof RabbitsIdPedigreeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/wool/$id/edit': {
       id: '/wool/$id/edit'
       path: '/wool/$id/edit'
@@ -383,25 +350,16 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserIdRabbitsRabbitIdEditRouteImport
       parentRoute: typeof UserIdRabbitsRabbitIdRoute
     }
-    '/$userId/rabbits/$rabbitId/pedigree': {
-      id: '/$userId/rabbits/$rabbitId/pedigree'
-      path: '/pedigree'
-      fullPath: '/$userId/rabbits/$rabbitId/pedigree'
-      preLoaderRoute: typeof UserIdRabbitsRabbitIdPedigreeRouteImport
-      parentRoute: typeof UserIdRabbitsRabbitIdRoute
-    }
   }
 }
 
 interface UserIdRabbitsRabbitIdRouteChildren {
   UserIdRabbitsRabbitIdEditRoute: typeof UserIdRabbitsRabbitIdEditRoute
-  UserIdRabbitsRabbitIdPedigreeRoute: typeof UserIdRabbitsRabbitIdPedigreeRoute
   UserIdRabbitsRabbitIdIndexRoute: typeof UserIdRabbitsRabbitIdIndexRoute
 }
 
 const UserIdRabbitsRabbitIdRouteChildren: UserIdRabbitsRabbitIdRouteChildren = {
   UserIdRabbitsRabbitIdEditRoute: UserIdRabbitsRabbitIdEditRoute,
-  UserIdRabbitsRabbitIdPedigreeRoute: UserIdRabbitsRabbitIdPedigreeRoute,
   UserIdRabbitsRabbitIdIndexRoute: UserIdRabbitsRabbitIdIndexRoute,
 }
 
@@ -423,7 +381,6 @@ const rootRouteChildren: RootRouteChildren = {
   UserIdRabbitsRabbitIdRoute: UserIdRabbitsRabbitIdRouteWithChildren,
   LittersIdEditRoute: LittersIdEditRoute,
   RabbitsIdEditRoute: RabbitsIdEditRoute,
-  RabbitsIdPedigreeRoute: RabbitsIdPedigreeRoute,
   WoolIdEditRoute: WoolIdEditRoute,
   RabbitsIdIndexRoute: RabbitsIdIndexRoute,
 }

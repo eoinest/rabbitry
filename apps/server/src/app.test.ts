@@ -144,7 +144,11 @@ test('login remembers an app destination through OAuth and rejects outside redir
     return done.headers.get('location')
   }
 
-  for (const path of ['/' + id + '/rabbits/A%2FB', '/wool/3/edit?q=12:30&filter=review#notes']) {
+  for (const path of [
+    '/' + id + '/A%2FB',
+    '/' + id + '/rabbits/A%2FB',
+    '/wool/3/edit?q=12:30&filter=review#notes',
+  ]) {
     assert.equal(await signIn(path), path)
   }
   for (const path of [

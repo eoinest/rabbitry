@@ -1,3 +1,6 @@
+import { useHydrated, useLocation } from '@tanstack/react-router'
+import { POINT_KEYS } from '@pedigree/iagarb'
+import { pointLabels } from './Judging'
 import { useMediaQuery } from './useMediaQuery'
 import { DeleteRabbit } from './DeleteRabbit'
 import { BreedPicker } from './BreedPicker'
@@ -5,6 +8,8 @@ import { ParentPicker } from './ParentPicker'
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   archived,
+  judgingKeys,
+  judgingFields,
   newAnimal,
   type Animal,
   type Herd,
@@ -99,6 +104,7 @@ export function blank(herd: Herd, kind: Kind): Row {
   const ids = herd[kind].map((row) => row.id)
   // Never let a newly generated ID adopt an unresolved imported reference.
   if (kind === 'rabbits') {
+    if (herd.highestDeletedRabbitId) ids.push(String(herd.highestDeletedRabbitId))
     for (const r of [...herd.rabbits, ...herd.litters]) ids.push(r.sireId, r.damId)
     for (const w of herd.wool) ids.push(w.rabbitId, w.rabbitId.replace(/^-(?=\d+$)/, ''))
   }
@@ -210,6 +216,8 @@ export function validate(row: Row, before: Row, herd: Herd, creating: boolean) {
 }
 
 export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warnings }: Props) {
+  const hydrated = useHydrated()
+  const openJudging = useLocation({ select: (location) => location.hash === 'judging' })
   const mobile = useMediaQuery('(width < 40rem)')
   const [before] = useState<Row>(() => herd[kind].find((r) => r.id === id) ?? blank(herd, kind))
   const [row, setRow] = useState<Row>(before)
@@ -362,21 +370,50 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
                 {field(row, 'sold', 'Date sold', 'date')}
                 {field(row, 'died', 'Date of death', 'date')}
                 {field(row, 'gwAw', 'GW/AW', 'text', true)}
+              </div>
+            </details>
+            <details
+              id="judging"
+              open={hydrated && openJudging}
+              className="col-span-full scroll-mt-20"
+            >
+              <summary className="cursor-pointer text-sm max-sm:py-3 text-neutral-600 hover:text-black">
+                Judging
+              </summary>
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {judgingKeys.map((key) => {
+                  const value = row.judging?.[key] ?? ''
+                  const date = key === 'evaluationDate' || key === 'shearingDate'
+                  const change = (text: string) =>
+                    patch({ judging: { ...row.judging, [key]: text } })
+                  return (
+                    <Field
+                      key={key}
+                      label={judgingFields[key]}
+                      wide={key === 'comments' || key === 'shearingDate'}
+                    >
+                      {key === 'comments' ? (
+                        <textarea
+                          className={control + ' min-h-20 py-2'}
+                          rows={3}
+                          value={value}
+                          onChange={(e) => change(e.target.value)}
+                        />
+                      ) : (
+                        <input
+                          className={input}
+                          type={date && (!value || isoDate(value)) ? 'date' : 'text'}
+                          value={value}
+                          onChange={(e) => change(e.target.value)}
+                        />
+                      )}
+                    </Field>
+                  )
+                })}
                 <fieldset className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <legend className="mb-3 text-sm font-medium">IAGARB points</legend>
-                  {(
-                    [
-                      ['w', 'Weight'],
-                      ['b', 'Body type'],
-                      ['d', 'Wool density'],
-                      ['e', 'Evenness'],
-                      ['t', 'Texture'],
-                      ['f', 'Furnishings'],
-                      ['c', 'Condition'],
-                      ['total', 'Total'],
-                    ] as const
-                  ).map(([key, name]) => (
-                    <Field key={key} label={name}>
+                  {POINT_KEYS.map((key) => (
+                    <Field key={key} label={pointLabels[key]}>
                       <input
                         className={input}
                         inputMode="decimal"

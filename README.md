@@ -2,7 +2,7 @@
 
 [Open Rabbitry](https://rabbitry-five.vercel.app) · [MIT license](LICENSE)
 
-A free, open-source register for rabbit breeders. Select a rabbit and choose **Pedigree** to prepare an editable three-generation IAGARB PDF. Edits in the print preview apply only to the PDF.
+A free, open-source register for rabbit breeders. Open a rabbit and choose **Export → IAGARB PDF** to download a three-generation pedigree directly.
 
 ## Everyday use
 
@@ -13,9 +13,19 @@ A free, open-source register for rabbit breeders. Select a rabbit and choose **P
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
 - Choose **Import file** on the empty screen or use the arrow menu above the list. Confirm the counts before replacing a herd.
 
+## Judging
+
+Expand **Judging** on a rabbit’s page to add or review the judge, dates, location, comments and IAGARB points. Each rabbit has one saved evaluation. The IAGARB PDF uses these saved values.
+
+## Cage labels
+
+Sign in, open a rabbit and choose **Export → QR code → Download PNG**. The printable label includes the rabbit’s name. Scanning the code opens `/<userId>/<rabbitId>` and prompts you to sign in if needed, then returns to the rabbit. Only the owning account can open the record. The code omits search terms and filters.
+
+Check your labels after replacing the herd because an imported file may assign the same IDs to different rabbits.
+
 ## Navigation
 
-Rabbitry keeps the selected section, record and view in the URL. Rabbit links use `/{userId}/rabbits/{rabbitId}`, with `/edit` and `/pedigree` for those views. The account ID is stable and contains no email address. Older `/rabbits/{rabbitId}` links redirect within the signed-in account. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
+Rabbitry keeps the selected section, record and view in the URL. Rabbit pages use `/{userId}/{rabbitId}` and edits use `/{userId}/rabbits/{rabbitId}/edit`. Older `/{userId}/rabbits/{rabbitId}` links keep the original account. Unscoped `/rabbits/{rabbitId}` links open within the signed-in account. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
 
 ## Storage and backups
 
@@ -67,4 +77,4 @@ Set `RABBITRY_XML` to an absolute path outside the repository to include an opti
 - `packages/lints` contains Rabbitry’s custom Oxlint rules and their tests.
 - Vercel builds from the repository root. Nitro emits the server function and static assets together.
 
-The pedigree editor, CSV parser and PDF renderer adapt [eoinest/iagarb-pedigree](https://github.com/eoinest/iagarb-pedigree/tree/d69be17bf043496cc98a473e5af01680f506815f) under its MIT license. The blank form is © IAGARB and excluded from the code license. Development and production builds retrieve the pinned form and verify its checksum.
+The pedigree builder, CSV parser and PDF renderer adapt [eoinest/iagarb-pedigree](https://github.com/eoinest/iagarb-pedigree/tree/d69be17bf043496cc98a473e5af01680f506815f) under its MIT license. The blank form is © IAGARB and excluded from the code license. Development and production builds retrieve the pinned form and verify its checksum.

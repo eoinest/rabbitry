@@ -27,7 +27,7 @@ test('choose a parent by tattoo or enter text, then replace and clear the values
   const parents = page.locator('dl')
   await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute(
     'href',
-    /^\/[a-f0-9]{32}\/rabbits\/4$/,
+    /^\/[a-f0-9]{32}\/4$/,
   )
   await expect(parents).toContainText("Hill Farm's Doe (unregistered)")
 

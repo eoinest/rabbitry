@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { createPaths, rabbitTarget, recordTarget } from './paths'
 import { useRegister } from './Register'
+import { RabbitExport } from './RabbitExport'
+import { Judging } from './Judging'
 import { useMemo } from 'react'
 import { archived, label, type Herd, type Kind } from '@rabbitry/core/model'
 import { formatDate, formatGender } from '@pedigree/iagarb'
@@ -239,17 +241,15 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
               .join(' · ')}
           </p>
         </div>
-        <div className="flex gap-2 max-sm:w-full max-sm:flex-row-reverse">
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
           <Link
-            className="soft max-sm:flex-1 max-sm:bg-neutral-100"
+            className="btn h-11 min-w-28 max-sm:flex-1"
             {...rabbitTarget(user.id, id, 'edit')}
             search
           >
             Edit
           </Link>
-          <Link className="btn max-sm:flex-1" {...rabbitTarget(user.id, id, 'pedigree')} search>
-            Pedigree
-          </Link>
+          <RabbitExport key={id} rabbit={r} />
         </div>
       </div>
       {issues
@@ -281,6 +281,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
           ) : null,
         )}
       </dl>
+      <Judging key={id} rabbit={r} />
       {r.notes && <p className="my-6 text-sm whitespace-pre-wrap">{r.notes}</p>}
       {kin.length > 0 && (
         <section className="mt-6">

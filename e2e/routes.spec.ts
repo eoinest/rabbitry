@@ -12,12 +12,14 @@ test('URLs retain search, filters, records, and browser history', async ({ page 
   await search.fill('FL05')
   await expect(page).toHaveURL(/q=FL05/)
   await page.getByRole('link', { name: /Poppy/ }).click()
-  await expect(page).toHaveURL(/\/[a-f0-9]{32}\/rabbits\/5\?/)
+  await expect(page).toHaveURL(/\/[a-f0-9]{32}\/5\?/)
   const record = new URL(page.url())
   expect(record.searchParams.get('q')).toBe('FL05')
   expect(record.searchParams.get('filter')).toBe('active')
   await page.getByRole('link', { name: 'Edit' }).click()
-  await expect(page).toHaveURL(record.origin + record.pathname + '/edit' + record.search)
+  await expect(page).toHaveURL(
+    record.origin + record.pathname.replace(/\/5$/, '/rabbits/5/edit') + record.search,
+  )
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Poppy')
   await page.reload()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Poppy')
@@ -56,17 +58,21 @@ test('account HTML includes saved records without a client data request and sign
   expect(response?.headers()['cache-control']).toContain('no-store')
   expect(await response?.text()).toMatch(/<h1[^>]*>Poppy<\/h1>/)
   await waitForAccount(page)
-  const detail = page.url()
-  await page.getByRole('link', { name: 'Pedigree' }).click()
-  await expect(page).toHaveURL(detail + '/pedigree')
-  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible()
-  await page.getByRole('link', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'IAGARB PDF' }).click()
+  await download
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
-  await expect(page).toHaveURL(detail)
   expect(requests).toEqual([])
 
   const anon = await browser.newContext()
-  const privatePage = await anon.request.get(page.url())
+  // Stop before the isolated OAuth provider signs this context in.
+  const privatePage = await anon.request.get(page.url(), { maxRedirects: 0 })
+  expect(privatePage.status()).toBeGreaterThanOrEqual(300)
+  expect(privatePage.status()).toBeLessThan(400)
+  const login = new URL(privatePage.headers().location, page.url())
+  expect(login.pathname).toBe('/api/login')
+  expect(login.searchParams.get('returnTo')).toBe(new URL(page.url()).pathname)
   expect(await privatePage.text()).not.toContain('Poppy')
   const endpoint = new URL('/api/herd', page.url()).href
   expect((await anon.request.get(endpoint)).status()).toBe(401)
@@ -142,13 +148,14 @@ test('a second account cannot read a record by URL or change the first accountâ€
     await waitForAccount(second)
     // Both accounts have a rabbit with ID 1. A foreign URL must not open either one.
     const own = new URL(second.url())
-    expect(own.pathname).toMatch(/^\/[a-f0-9]{32}\/rabbits\/1$/)
+    expect(own.pathname).toMatch(/^\/[a-f0-9]{32}\/1$/)
     const foreign = new URL('1', page.url()).href
     expect(foreign).not.toBe(own.href)
-    for (const view of ['', '/edit', '/pedigree']) {
-      await second.goto(foreign + view)
+    const older = foreign.replace(/\/1$/, '/rabbits/1')
+    for (const url of [foreign, older, older + '/edit']) {
+      await second.goto(url)
       await expect(second.getByText(/Record not found/)).toBeVisible()
-      await expect(second.getByRole('button', { name: /Save|Download PDF/ })).toHaveCount(0)
+      await expect(second.getByRole('button', { name: /Save|Export$/ })).toHaveCount(0)
       await expect(second.getByText('Second herd')).toHaveCount(0)
     }
     const first = await page.reload()
@@ -167,15 +174,16 @@ test('old rabbit bookmarks keep the view and filters and a new link survives sig
   await signIn(page)
   await importTestHerd(page)
   const path = await page.getByRole('link', { name: /Poppy/ }).getAttribute('href')
-  expect(path).toMatch(/^\/[a-f0-9]{32}\/rabbits\/5$/)
-  await page.goto(path!.replace('/rabbits/', '/'))
+  expect(path).toMatch(/^\/[a-f0-9]{32}\/5$/)
+  const older = path!.replace(/\/5$/, '/rabbits/5')
+  await page.goto(older)
   await expect(page).toHaveURL(path!)
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
-  for (const view of ['', '/edit', '/pedigree']) {
+  for (const view of ['', '/edit']) {
     const suffix = view + '?q=FL05&filter=active'
     const response = await page.goto('/rabbits/5' + suffix)
     expect(response?.request().redirectedFrom()).toBeTruthy()
-    await expect(page).toHaveURL(path + suffix)
+    await expect(page).toHaveURL((view ? older : path) + suffix)
   }
   const bookmark = page.url()
   await page.context().clearCookies()
@@ -184,4 +192,17 @@ test('old rabbit bookmarks keep the view and filters and a new link survives sig
   await page.getByRole('link', { name: 'Sign in with Google' }).click()
   await expect(page).toHaveURL(bookmark)
   await expect(page.getByLabel('Name', { exact: true }).first()).toHaveValue('Poppy')
+})
+
+test('the former pedigree page is no longer routed', async ({ page }) => {
+  await signIn(page)
+  await importTestHerd(page)
+  await page.getByRole('link', { name: /Poppy/ }).click()
+  await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+  const owner = new URL(page.url()).pathname.split('/')[1]
+  for (const path of ['/rabbits/5/pedigree', `/${owner}/rabbits/5/pedigree`]) {
+    const response = await page.goto(path)
+    expect(response?.status()).toBe(404)
+    await expect(page.getByText(/Page not found/)).toBeVisible()
+  }
 })

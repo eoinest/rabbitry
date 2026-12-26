@@ -1,8 +1,20 @@
-import { emptyPoints, type Rabbit } from '@pedigree/iagarb'
+import { emptyPoints, type Pedigree, type Rabbit } from '@pedigree/iagarb'
+
+export const judgingFields = {
+  evaluationDate: 'Evaluation date',
+  ageAtJudging: 'Age at judging',
+  shearingDate: 'Certified shearing date',
+  judge: 'Judge',
+  location: 'Location',
+  comments: 'Comments',
+} as const satisfies Record<keyof Pedigree['judging'], string>
+export const judgingKeys = Object.keys(judgingFields) as (keyof typeof judgingFields)[]
+
 export interface Animal extends Rabbit {
   // Imported names may be lookup hints. A name typed in the editor is literal.
   sireTextOnly?: boolean
   damTextOnly?: boolean
+  judging?: Partial<Pedigree['judging']>
   area: string
   notes: string
   weight: string
@@ -36,6 +48,7 @@ export interface Herd {
   litters: Litter[]
   wool: Wool[]
   originalXml?: string
+  highestDeletedRabbitId?: number
 }
 export const emptyHerd = (): Herd => ({ rabbits: [], litters: [], wool: [] })
 export const newAnimal = (id: string): Animal => ({
@@ -72,6 +85,11 @@ export function isHerd(value: unknown): value is Herd {
   if (typeof value !== 'object' || !value) return false
   const data = Object.fromEntries(Object.entries(value))
   if (typeof (data.originalXml ?? '') !== 'string') return false
+  if (
+    data.highestDeletedRabbitId !== undefined &&
+    !Number.isSafeInteger(data.highestDeletedRabbitId)
+  )
+    return false
   for (const [key, model] of Object.entries({
     rabbits: newAnimal(''),
     litters: {
@@ -104,6 +122,11 @@ export function isHerd(value: unknown): value is Herd {
       if (key === 'rabbits') {
         for (const flag of ['sireTextOnly', 'damTextOnly'])
           if (row[flag] !== undefined && typeof row[flag] !== 'boolean') return false
+      }
+      if (key === 'rabbits' && row.judging !== undefined) {
+        const judging = row.judging
+        if (!judging || typeof judging !== 'object' || Array.isArray(judging)) return false
+        if (Object.values(judging).some((field) => typeof field !== 'string')) return false
       }
       for (const field of Object.keys(model)) {
         if (field === 'points') {

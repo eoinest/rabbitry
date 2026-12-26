@@ -1,5 +1,14 @@
 import { parseCsv, parseKinTrackCsv, emptyPoints, POINT_KEYS } from '@pedigree/iagarb'
-import { newAnimal, label, type Herd, type Animal, type Litter, type Wool } from './model'
+import {
+  newAnimal,
+  label,
+  judgingFields,
+  judgingKeys,
+  type Herd,
+  type Animal,
+  type Litter,
+  type Wool,
+} from './model'
 
 function parse(text: string) {
   if (/<!DOCTYPE/i.test(text)) throw new Error('XML with a document type is unsupported.')
@@ -99,6 +108,11 @@ function csvLine(values: string[]) {
   return values.map((value) => '"' + value.replaceAll('"', '""') + '"').join(',')
 }
 
+function readJudging(get: (key: keyof typeof judgingFields) => string) {
+  const entries = judgingKeys.map((key) => [key, get(key)]).filter(([, value]) => value)
+  return entries.length ? { judging: Object.fromEntries(entries) } : {}
+}
+
 function readAnimal(node: Element): Animal {
   const get = fields(node)
   const points = emptyPoints()
@@ -129,6 +143,7 @@ function readAnimal(node: Element): Animal {
     damTextOnly: get('RabbitryDamTextOnly') === 'yes' || undefined,
     gwAw: get('RabbitryGwAw'),
     points,
+    ...readJudging((key) => get('RabbitryJudging_' + key)),
   }
 }
 
@@ -162,6 +177,9 @@ function writeAnimal(r: Animal) {
     RabbitryDamTextOnly: r.damTextOnly ? 'yes' : '',
     RabbitryGwAw: r.gwAw,
     ...Object.fromEntries(POINT_KEYS.map((key) => ['RabbitryPoint_' + key, r.points[key]])),
+    ...Object.fromEntries(
+      judgingKeys.map((key) => ['RabbitryJudging_' + key, r.judging?.[key] ?? '']),
+    ),
   }
 }
 
@@ -277,6 +295,7 @@ export function exportCsv(herd: Herd) {
     'Rabbitry unnamed',
     'Rabbitry sire text only',
     'Rabbitry dam text only',
+    ...judgingKeys.map((key) => 'Judging ' + judgingFields[key]),
   ]
   const rows = herd.rabbits.map((r) =>
     csvLine(
@@ -307,6 +326,7 @@ export function exportCsv(herd: Herd) {
         r.name ? '' : 'yes',
         r.sireTextOnly ? 'yes' : '',
         r.damTextOnly ? 'yes' : '',
+        ...judgingKeys.map((key) => r.judging?.[key] ?? ''),
       ].map(safeCell),
     ),
   )
@@ -349,6 +369,7 @@ export function importCsv(text: string): Herd {
       weight: get('weight'),
       died: date(get('date deceased')),
       sold: date(get('date sold')),
+      ...readJudging((key) => get('judging ' + judgingFields[key].toLowerCase())),
     }
   })
   return validate({ rabbits, litters: [], wool: [] })

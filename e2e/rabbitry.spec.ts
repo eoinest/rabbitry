@@ -13,14 +13,14 @@ async function expectEmptyHerd(page: Page) {
 test('the server requires sign-in before showing the register or a record URL', async ({
   page,
 }) => {
-  for (const path of ['/', '/rabbits/new', '/rabbits/5/pedigree']) {
+  for (const path of ['/', '/rabbits/new', '/rabbits/5/edit']) {
     const response = await page.goto(path)
     const html = await response?.text()
     expect(html).toContain('Sign in with Google')
     expect(html).not.toContain('Add rabbit')
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
       'href',
-      path === '/' ? '/api/login' : '/api/login?' + new URLSearchParams({ returnTo: path }),
+      path === '/' ? '/api/login' : '/api/login?returnTo=' + encodeURIComponent(path),
     )
     await expect(page.getByRole('button')).toHaveCount(0)
     await expect(page.getByRole('textbox')).toHaveCount(0)
@@ -70,6 +70,9 @@ test('an expired session returns to sign-in on save', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
   await expect(page.getByRole('textbox')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Sign in with Google' }).click()
+  await expect(page).toHaveURL(/\/rabbits\/new$/)
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
 })
 
 test('import a herd, download a pedigree PDF and reload the saved records', async ({ page }) => {
@@ -77,20 +80,20 @@ test('import a herd, download a pedigree PDF and reload the saved records', asyn
   await importTestHerd(page)
   await page.getByRole('link', { name: /Poppy/ }).click()
   await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
-  await page.getByText('Pedigree', { exact: true }).click()
-  await expect(page.locator('input[value="Maple"]').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const rabbitUrl = page.url()
   const download = page.waitForEvent('download')
-  await page.getByText('Download PDF').click()
+  await page.getByRole('button', { name: 'IAGARB PDF' }).click()
   const file = await download
   expect(file.suggestedFilename()).toContain('IAGARB.pdf')
   const stream = await file.createReadStream()
   const chunks = []
   for await (const chunk of stream) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString('ascii', 0, 5)).toBe('%PDF-')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page).toHaveURL(rabbitUrl)
   await page.reload()
-  await expect(page.getByLabel('Name', { exact: true }).first()).toHaveValue('Poppy')
-  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
-  await page.getByRole('link', { name: 'Back' }).click()
+  await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
 })
 test('account record persists and can be deleted', async ({ page }) => {
@@ -163,4 +166,34 @@ test('Account edits keep the draft when another tab saves first', async ({ page 
   await page.reload()
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Updated elsewhere')
+})
+
+test('saved judging stays visible when downloading the pedigree', async ({ page }) => {
+  await signIn(page)
+  await importTestHerd(page)
+  await page.getByRole('link', { name: /Poppy/ }).click()
+  const judging = page.getByRole('group', { name: 'Judging', exact: true })
+  await expect(page.getByRole('link', { name: 'Pedigree' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'QR code' })).toHaveCount(0)
+  await judging.locator('summary').click()
+  await judging.getByRole('link', { name: 'Add judging details' }).click()
+  await expect(page.getByLabel('Judge', { exact: true })).toBeVisible()
+  await page.getByLabel('Judge', { exact: true }).fill('Finch')
+  await page.getByLabel('Evaluation date').fill('2026-05-07')
+  await page.getByLabel('Certified shearing date').fill('2026-02-01')
+  await page.getByLabel('Comments').fill('Even wool')
+  await page.getByLabel('Total', { exact: true }).fill('91')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+  await page.reload()
+  await expect(judging.getByText('Finch')).toBeHidden()
+  await judging.locator('summary').click()
+  await expect(judging.getByText('Finch')).toBeVisible()
+  await expect(judging.getByText('Even wool')).toBeVisible()
+  await expect(judging.getByText('91')).toBeVisible()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'IAGARB PDF' }).click()
+  expect((await download).suggestedFilename()).toContain('Poppy')
+  await expect(judging.getByText('Finch')).toBeVisible()
 })

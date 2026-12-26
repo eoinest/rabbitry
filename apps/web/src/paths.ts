@@ -18,9 +18,8 @@ function recordSegment(id: string) {
 }
 
 const rabbitViews = {
-  detail: '/$userId/rabbits/$rabbitId',
+  detail: '/$userId/$rabbitId',
   edit: '/$userId/rabbits/$rabbitId/edit',
-  pedigree: '/$userId/rabbits/$rabbitId/pedigree',
 } as const
 
 export function rabbitTarget(

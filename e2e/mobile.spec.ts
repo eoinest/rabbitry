@@ -124,49 +124,72 @@ test.describe('touch workflows', () => {
     await expect(page.getByText('New addition')).toBeVisible()
   })
 
-  test('edit ancestors in place, revert and download without changing the herd', async ({
+  test('the first Export tap opens the menu even before the page scripts arrive', async ({
     page,
   }) => {
     await page.getByRole('link', { name: /Poppy/ }).tap()
-    await page.getByRole('link', { name: 'Pedigree' }).tap()
-    const dam = page.getByRole('group', { name: 'Dam', exact: true })
-    await dam.getByText('Maple', { exact: true }).tap()
-    const name = dam.getByLabel('Name', { exact: true })
-    await name.fill('Clover')
-    await expect(dam.getByLabel('Tattoo #')).toHaveValue('FL02')
-    await dam.getByText('IAGARB points').tap()
-    await dam.getByLabel('Weight', { exact: true }).fill('8')
-    await page.getByRole('button', { name: 'Revert edits' }).tap()
-    await expect(name).toHaveValue('Maple')
-    await expect(dam.getByLabel('Weight', { exact: true })).toHaveValue('')
-    await page.getByText('Grandparents', { exact: true }).tap()
-    await expect(page.getByRole('group', { name: 'Dam’s sire', exact: true })).toContainText(
-      'Basil',
-    )
-    await page.getByText('Great-grandparents', { exact: true }).tap()
-    const ancestor = page.getByRole('group', { name: 'Dam’s dam’s sire' })
-    await ancestor.getByText('Dam’s dam’s sire').tap()
-    await ancestor.getByLabel('Name', { exact: true }).fill('Rowan')
-    await expect(ancestor.getByText('Rowan')).toBeVisible()
-    await page.getByText('Wool', { exact: true }).tap()
-    await page.getByLabel('GW 1').fill('105')
-    expect(
-      await page
-        .locator('main')
-        .evaluate((main) =>
-          Array.from(main.querySelectorAll('div,table')).every(
-            (el) => el.scrollWidth <= el.clientWidth,
-          ),
-        ),
-    ).toBeTruthy()
-    await page.route('**/iagarb-template.pdf', (route) => route.abort(), { times: 1 })
-    await page.getByRole('button', { name: 'Download PDF' }).tap()
-    await expect(page.getByRole('alert')).toBeVisible()
-    await expect(ancestor.getByLabel('Name', { exact: true })).toHaveValue('Rowan')
+    await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+    let resume!: () => void
+    const scripts = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() === 'script') await scripts
+      await route.continue()
+    })
+    const menu = page.getByRole('dialog', { name: 'Export Poppy' })
+    const pdf = menu.getByRole('button', { name: 'Download IAGARB PDF' })
+    try {
+      await page.reload({ waitUntil: 'commit' })
+      await page.getByRole('button', { name: 'Export', exact: true }).tap()
+      await expect(menu).toBeInViewport({ ratio: 1 })
+      await expect(pdf).toBeDisabled()
+      await menu.getByRole('button', { name: 'Close' }).tap()
+      await expect(menu).toBeHidden()
+      await page.getByRole('button', { name: 'Export', exact: true }).tap()
+      await expect(menu).toBeVisible()
+    } finally {
+      resume()
+    }
+    await expect(pdf).toBeEnabled()
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download PDF' }).tap()
+    await pdf.tap()
     expect((await download).suggestedFilename()).toContain('Poppy')
-    await page.getByRole('link', { name: 'Back' }).tap()
+    await expect(menu).toBeHidden()
+  })
+
+  test('edit judging details and switch export formats on a phone', async ({ page }) => {
+    await page.getByRole('link', { name: /Poppy/ }).tap()
+    await page.getByRole('link', { name: 'Edit', exact: true }).tap()
+    await page.getByText('Judging', { exact: true }).tap()
+    await page.getByLabel('Location').fill('Salem')
+    await page.getByLabel('Age at judging').fill('8 months')
+    await page.getByLabel('Comments').fill('Excellent texture')
+    expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(320)
+    await page.getByRole('button', { name: 'Save' }).tap()
+    await page.getByRole('group', { name: 'Judging' }).locator('summary').tap()
+    await expect(page.getByText('Salem')).toBeVisible()
+    await page.getByRole('button', { name: 'Export', exact: true }).tap()
+    await page.getByRole('button', { name: 'QR code' }).tap()
+    await page.getByRole('button', { name: 'Back to export options' }).tap()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'IAGARB PDF' }).tap()
+    expect((await download).suggestedFilename()).toContain('Poppy')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.getByText('Salem')).toBeVisible()
+  })
+
+  test('retry a failed pedigree download on a phone', async ({ page }) => {
+    await page.getByRole('link', { name: /Poppy/ }).tap()
+    await page.getByRole('button', { name: 'Export', exact: true }).tap()
+    await page.route('**/iagarb-template.pdf', (route) => route.abort(), { times: 1 })
+    const pdf = page.getByRole('button', { name: 'IAGARB PDF' })
+    await pdf.tap()
+    await expect(page.getByRole('alert')).toContainText('Could not load the IAGARB form')
+    const download = page.waitForEvent('download')
+    await pdf.tap()
+    expect((await download).suggestedFilename()).toContain('Poppy')
+    await expect(page.getByRole('dialog')).toBeHidden()
     await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
   })
 })
