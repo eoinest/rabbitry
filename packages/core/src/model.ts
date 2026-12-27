@@ -91,6 +91,8 @@ export const newAnimal = (id: string): Animal => ({
 export type Kind = 'rabbits' | 'litters' | 'wool' | 'breeders'
 export const archived = (r: Animal) => /^arch/i.test(r.area)
 export const label = (r: Animal) => r.name || r.tattoo || 'Unnamed rabbit'
+export const labelWithTattoo = (r: Animal) =>
+  r.name && r.tattoo ? `${r.name} · ${r.tattoo}` : label(r)
 
 // Only exact matches link records. Empty and unresolved source references stay unlinked.
 export function remapRabbitIds(herd: Herd, ids: Map<string, string>): Herd {

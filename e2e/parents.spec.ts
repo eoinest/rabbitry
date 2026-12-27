@@ -25,8 +25,11 @@ test('choose a parent by tattoo or enter text, then replace and clear the values
   await page.reload()
   await waitForAccount(page)
   const parents = page.locator('dl')
-  await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute('href', rabbitPath)
-  await expect(parents).toContainText("Hill Farm's Doe (unregistered)")
+  await expect(parents.getByRole('link', { name: 'Ash · FL04', exact: true })).toHaveAttribute(
+    'href',
+    rabbitPath,
+  )
+  await expect(parents.getByText("Hill Farm's Doe (unregistered)", { exact: true })).toBeVisible()
 
   await edit.click()
   await expect(dam).toHaveValue("Hill Farm's Doe (unregistered)")
@@ -36,8 +39,8 @@ test('choose a parent by tattoo or enter text, then replace and clear the values
   await page.getByRole('button', { name: 'Show dam suggestions' }).click()
   await page.getByRole('option', { name: /Maple/ }).click()
   await save.click()
-  await expect(parents.getByRole('link')).toHaveText(['Maple'])
-  await expect(parents).toContainText('Basil')
+  await expect(parents.getByRole('link')).toHaveText(['Maple · FL03'])
+  await expect(parents.getByText('Basil', { exact: true })).toBeVisible()
   await edit.click()
   await sire.clear()
   await dam.clear()
@@ -86,6 +89,6 @@ test.describe('touch', () => {
     const parents = page
       .locator('dl > div')
       .filter({ has: page.locator('dt', { hasText: /^(Sire|Dam)$/ }) })
-    await expect(parents.getByRole('link')).toHaveText(['Clover'])
+    await expect(parents.getByRole('link')).toHaveText(['Clover · FL02'])
   })
 })

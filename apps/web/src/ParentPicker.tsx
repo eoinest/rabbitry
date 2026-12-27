@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { archived, label, type Animal } from '@rabbitry/core/model'
+import { archived, label, labelWithTattoo, type Animal } from '@rabbitry/core/model'
 
 type Props = {
   role: 'Sire' | 'Dam'
@@ -15,7 +15,7 @@ export function rabbitDescriptions(rabbits: Animal[]) {
   const used = new Map<string, number>()
   return new Map(
     rabbits.map((rabbit) => {
-      const base = [rabbit.name, rabbit.tattoo].filter(Boolean).join(' · ') || label(rabbit)
+      const base = labelWithTattoo(rabbit)
       let text = base
       if (used.has(text))
         text = [base, rabbit.dob, rabbit.color, rabbit.breed].filter(Boolean).join(' · ')

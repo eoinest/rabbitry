@@ -5,7 +5,7 @@ import { weightUnits, displayWeight } from './weights'
 import { RabbitExport } from './RabbitExport'
 import { Judging } from './Judging'
 import { useMemo } from 'react'
-import { archived, label, type Herd, type Kind } from '@rabbitry/core/model'
+import { archived, label, labelWithTattoo, type Herd, type Kind } from '@rabbitry/core/model'
 import { formatDate, formatGender } from '@pedigree/iagarb'
 import { ChevronRight, ArrowLeft, Plus, Search } from 'lucide-react'
 import type { Issue } from '@rabbitry/core/review'
@@ -336,7 +336,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
         {...rabbitTarget(user.id, key)}
         search
       >
-        {label(parent)}
+        {labelWithTattoo(parent)}
       </Link>
     ) : (
       fallback || '—'
