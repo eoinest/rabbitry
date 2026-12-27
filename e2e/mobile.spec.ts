@@ -161,7 +161,7 @@ test.describe('touch workflows', () => {
     const download = page.waitForEvent('download')
     await csv.tap()
     const file = await download
-    expect(file.suggestedFilename()).toMatch(/^Rabbitry-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(file.suggestedFilename()).toMatch(/^RabbitTree-\d{4}-\d{2}-\d{2}\.csv$/)
     const chunks = []
     for await (const chunk of await file.createReadStream()) chunks.push(chunk)
     expect(Buffer.concat(chunks).toString()).toContain('Poppy')

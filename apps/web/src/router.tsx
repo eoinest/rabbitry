@@ -24,7 +24,7 @@ export function getRouter() {
       <main className="p-10 text-center">
         Page not found.{' '}
         <a className="link" href="/">
-          Rabbitry home
+          RabbitTree home
         </a>
       </main>
     ),

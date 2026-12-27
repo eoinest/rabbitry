@@ -42,7 +42,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Rabbitry' },
+      { title: 'RabbitTree' },
     ],
     links: [
       { rel: 'icon', href: '/rabbit.svg' },
@@ -83,7 +83,7 @@ function SignIn({ configured }: { configured: boolean }) {
     <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
       <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
         <img src="/rabbit.svg" width="40" height="40" alt="" />
-        Rabbitry
+        RabbitTree
       </h1>
       {configured ? (
         <a className="btn" href={loginHref(href)}>

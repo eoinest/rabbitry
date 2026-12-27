@@ -11,7 +11,7 @@ export function downloadHerd(herd: Herd, kind: ExportFormat) {
         ? exportXml(herd)
         : exportCsv(herd)
   const a = document.createElement('a')
-  a.download = 'Rabbitry-' + new Date().toISOString().slice(0, 10) + '.' + kind
+  a.download = 'RabbitTree-' + new Date().toISOString().slice(0, 10) + '.' + kind
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }))
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)

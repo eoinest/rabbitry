@@ -98,7 +98,10 @@ it('preserves manually entered parent names through XML and CSV', () => {
   rabbit.damName = "Willow's Clover"
   rabbit.damTextOnly = true
   expect(importXml(exportXml(herd)).rabbits).toEqual(herd.rabbits)
-  expect(importCsv(exportCsv(herd)).rabbits).toEqual(herd.rabbits)
+  const csv = exportCsv(herd)
+  expect(csv).toContain('RabbitTree unnamed')
+  expect(importCsv(csv).rabbits).toEqual(herd.rabbits)
+  expect(importCsv(csv.replaceAll('RabbitTree ', 'Rabbitry ')).rabbits).toEqual(herd.rabbits)
 })
 
 it('escapes formulas in spreadsheet output', () => {
@@ -157,7 +160,7 @@ it('preserves journal entries when the last animal is deleted', () => {
   expect(() => importXml('<ExportedData><Animals><Bad/></Animals></ExportedData>')).toThrow()
 })
 
-it('keeps judging information in Rabbitry XML and CSV exports', () => {
+it('keeps judging information in RabbitTree XML and CSV exports', () => {
   const herd = importXml(xml)
   const judging = { judge: 'Finch', evaluationDate: '2026-05-07', comments: 'Even & dense' }
   herd.rabbits[0]!.judging = judging

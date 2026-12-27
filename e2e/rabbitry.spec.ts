@@ -17,6 +17,8 @@ test('the server requires sign-in before showing the register or a record URL', 
   for (const path of ['/', '/export', '/import', '/rabbits/new', edit]) {
     const response = await page.goto(path)
     const html = await response?.text()
+    expect(html).toContain('<title>RabbitTree</title>')
+    await expect(page.getByRole('heading', { name: 'RabbitTree' })).toBeVisible()
     expect(html).toContain('Sign in with Google')
     expect(html).not.toContain('Add rabbit')
     expect(html).not.toContain('Full backup')

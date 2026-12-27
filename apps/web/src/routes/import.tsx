@@ -14,7 +14,7 @@ export const Route = createFileRoute('/import')({
 
 function backup(text: string): Herd {
   const { schema, data } = JSON.parse(text)
-  if (schema !== 'rabbitry-1' || !isHerd(data)) throw new Error('Invalid Rabbitry backup.')
+  if (schema !== 'rabbitry-1' || !isHerd(data)) throw new Error('Invalid RabbitTree backup.')
   if (data.originalXml) importXml(data.originalXml)
   return data
 }
@@ -92,7 +92,7 @@ function ImportPage() {
                 {preview ? 'Choose another file' : 'Choose file'}
               </span>
               <span id="file-formats" className="mt-1 block text-neutral-500">
-                Rabbit Register XML, Kintraks CSV or Rabbitry JSON
+                Rabbit Register XML, Kintraks CSV or RabbitTree JSON
               </span>
             </span>
             <FolderOpen size={18} className="shrink-0" />

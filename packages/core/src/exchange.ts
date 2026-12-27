@@ -297,9 +297,9 @@ export function exportCsv(herd: Herd) {
     'Register number',
     'Date Deceased',
     'Date Sold',
-    'Rabbitry unnamed',
-    'Rabbitry sire text only',
-    'Rabbitry dam text only',
+    'RabbitTree unnamed',
+    'RabbitTree sire text only',
+    'RabbitTree dam text only',
     ...judgingKeys.map((key) => 'Judging ' + judgingFields[key]),
   ]
   const rows = herd.rabbits.map((r) =>
@@ -340,12 +340,18 @@ export function exportCsv(herd: Herd) {
 
 export function importCsv(text: string): Herd {
   const [header, ...rows] = parseCsv(text)
-  const fields = header?.map((key) => key.trim().toLowerCase()) ?? []
+  const fields =
+    header?.map((key) =>
+      key
+        .trim()
+        .toLowerCase()
+        .replace(/^rabbitry /, 'rabbittree '),
+    ) ?? []
   const nameIndex = fields.indexOf('name')
   if (nameIndex < 0) throw new Error('Choose a Kintraks CSV with a Name column.')
   // Our own CSV uses a marker column to preserve unnamed rows. Reverse
   // spreadsheet quoting only in this format, never for a third-party file.
-  if (fields.includes('rabbitry unnamed')) {
+  if (fields.includes('rabbittree unnamed')) {
     for (const row of rows) {
       row.forEach((value, i) => {
         if (value.startsWith("'") && formula.test(value)) row[i] = value.slice(1)
@@ -365,9 +371,9 @@ export function importCsv(text: string): Herd {
     return {
       ...newAnimal(r.id),
       ...r,
-      name: !names[i] || names[i] === '...' || get('rabbitry unnamed') === 'yes' ? '' : r.name,
-      sireTextOnly: get('rabbitry sire text only') === 'yes' || undefined,
-      damTextOnly: get('rabbitry dam text only') === 'yes' || undefined,
+      name: !names[i] || names[i] === '...' || get('rabbittree unnamed') === 'yes' ? '' : r.name,
+      sireTextOnly: get('rabbittree sire text only') === 'yes' || undefined,
+      damTextOnly: get('rabbittree dam text only') === 'yes' || undefined,
       area: get('group') || 'Active_I:Active',
       notes: get('notes'),
       registration: get('register number'),

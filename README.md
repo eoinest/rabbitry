@@ -1,6 +1,6 @@
-# Rabbitry
+# RabbitTree
 
-[Open Rabbitry](https://rabbitry-five.vercel.app) · [MIT license](LICENSE)
+[Open RabbitTree](https://rabbitry-five.vercel.app) · [MIT license](LICENSE)
 
 A free, open-source register for rabbit breeders. Open a rabbit and choose **Export** to download a three-generation pedigree as a **Horizontal tree PDF** or **IAGARB PDF**.
 
@@ -10,8 +10,8 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 - In a rabbit’s **Sire** and **Dam** fields, search by name or tattoo and choose a suggestion to link a rabbit. You can also type any text and leave the field without choosing. It stays plain text on the record and pedigree.
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
 - Record litters, weaning counts, shearing dates and wool weights.
-- Select your profile photo → **Settings** to choose **Metric** (grams) or **Imperial** (pounds for body weight and ounces for wool). Rabbitry saves the choice to your account. Records and exports stay in grams.
-- Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
+- Select your profile photo → **Settings** to choose **Metric** (grams) or **Imperial** (pounds for body weight and ounces for wool). RabbitTree saves the choice to your account. Records and exports stay in grams.
+- Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. RabbitTree keeps uncertain links for manual review.
 - Select your profile photo → **Import database** or choose **Import file** on the empty register. Choose a file and review the counts before importing. Use **Back up first** to save a copy of your current herd before replacing it.
 
 ## Judging
@@ -22,25 +22,25 @@ Expand **Judging** on a rabbit’s page to add or review the judge, dates, locat
 
 Sign in, open a rabbit and choose **Export → QR code → Download PNG**. The printable label includes the rabbit’s name. Scanning the code opens `/<userId>/<rabbitId>` and prompts you to sign in if needed, then returns to the rabbit. Only the owning account can open the record. The code omits search terms and filters.
 
-Rabbitry assigns each rabbit a random UUID when you save it. Importing a file or restoring a backup assigns fresh UUIDs, so print new labels after replacing a herd.
+RabbitTree assigns each rabbit a random UUID when you save it. Importing a file or restoring a backup assigns fresh UUIDs, so print new labels after replacing a herd.
 
 ## Navigation
 
-Rabbitry keeps the selected section, record and view in the URL. Rabbit pages use `/{userId}/{rabbitId}` and edits use `/{userId}/rabbits/{rabbitId}/edit`. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
+RabbitTree keeps the selected section, record and view in the URL. Rabbit pages use `/{userId}/{rabbitId}` and edits use `/{userId}/rabbits/{rabbitId}/edit`. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
 
 ## Storage and backups
 
-Sign in with Google to use Rabbitry. Each account has its own versioned herd in PostgreSQL. Select your profile photo → **Export database** to download your herd. Choose **Full backup · JSON** before replacing records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. Rabbitry no longer reads or writes browser herds.
+Sign in with Google to use RabbitTree. Each account has its own versioned herd in PostgreSQL. Select your profile photo → **Export database** to download your herd. Choose **Full backup · JSON** before replacing records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. RabbitTree no longer reads or writes browser herds.
 
 | Format              | Contents                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Rabbitry JSON       | Full backup for restoring in Rabbitry                                                                        |
+| RabbitTree JSON     | Full backup for restoring in RabbitTree                                                                      |
 | Rabbit Register XML | Rabbits, litters and wool, with the source XML preserved for additional fields, contacts and journal entries |
 | Kintraks CSV        | Rabbits, including parent references and pedigree fields, for use with the standalone pedigree tool          |
 | Horizontal tree PDF | Color-coded pedigree with parents, grandparents and great-grandparents on one landscape page                 |
 | IAGARB PDF          | Pedigree and performance history with judging, points and wool records                                       |
 
-Keep the original export. XML preserves source information the editor doesn't display and can include private contacts and notes. Missing source fields cannot be recovered. Negative wool IDs are not assumed to match positive rabbit IDs. New fields may use Rabbitry-specific XML tags. Compatibility with re-import into the Windows program has not been verified.
+Keep the original export. XML preserves source information the editor doesn't display and can include private contacts and notes. Missing source fields cannot be recovered. Negative wool IDs are not assumed to match positive rabbit IDs. New fields may use RabbitTree-specific XML tags. Compatibility with re-import into the Windows program has not been verified.
 
 ## Development
 
@@ -51,7 +51,7 @@ pnpm dev:setup  # Once per checkout
 pnpm dev        # Each time you start the app
 ```
 
-Setup installs dependencies, prepares the local database, generates Prisma Client and verifies the PDF template. After starting the app, open [Rabbitry](http://localhost:5173) and sign in. See the [development guide](docs/development.md) for Tailscale and test records.
+Setup installs dependencies, prepares the local database, generates Prisma Client and verifies the PDF template. After starting the app, open [RabbitTree](http://localhost:5173) and sign in. See the [development guide](docs/development.md) for Tailscale and test records.
 
 See [the TanStack Start development guide](AGENTS.md) for project conventions and installed agent skills.
 
@@ -76,7 +76,7 @@ Set `RABBITRY_XML` to an absolute path outside the repository to include an opti
 - `packages/core` handles records, import, export and review.
 - `packages/db` contains the Prisma schema, migrations and PostgreSQL store.
 - `packages/iagarb` contains the pedigree and PDF tools.
-- `packages/lints` contains Rabbitry’s custom Oxlint rules and their tests.
+- `packages/lints` contains RabbitTree’s custom Oxlint rules and their tests.
 - Vercel builds from the repository root. Nitro emits the server function and static assets together.
 
 The pedigree builder, CSV parser and PDF renderer adapt [eoinest/iagarb-pedigree](https://github.com/eoinest/iagarb-pedigree/tree/d69be17bf043496cc98a473e5af01680f506815f) under its MIT license. The blank form is © IAGARB and excluded from the code license. Development and production builds retrieve the pinned form and verify its checksum.

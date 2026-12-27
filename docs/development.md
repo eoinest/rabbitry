@@ -1,4 +1,4 @@
-# Rabbitry development
+# RabbitTree development
 
 With [Google credentials and PostgreSQL tools](../apps/server/setup.md) in place, run `pnpm dev:setup` once per checkout. It prepares the environment and exits without launching the app. Rerun it after dependency or database schema changes.
 
@@ -8,7 +8,7 @@ To start the TanStack Start server, run
 pnpm dev
 ```
 
-Open [Rabbitry](http://localhost:5173) and sign in with Google. Development uses the same account API and PostgreSQL schema as production. The local database keeps development records separate from production.
+Open [RabbitTree](http://localhost:5173) and sign in with Google. Development uses the same account API and PostgreSQL schema as production. The local database keeps development records separate from production.
 
 ## Phone access over Tailscale
 

@@ -28,7 +28,7 @@ test('units are private, available before the first record and cached across nav
   await imperial.check()
   await expect(page.getByRole('status')).toHaveText('Saved')
   const mutation = await saving
-  await page.getByRole('link', { name: 'Rabbitry home' }).click()
+  await page.getByRole('link', { name: 'RabbitTree home' }).click()
   await page.getByRole('link', { name: 'Add rabbit' }).click()
   await expect(page.getByLabel('Weight (lb)')).toBeVisible()
   expect(requests).toEqual(['POST'])

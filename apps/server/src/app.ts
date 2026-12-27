@@ -248,7 +248,7 @@ export function createApp({ origin, login, store }: Config) {
         searchParams.get('state') !== state ||
         (!photoCheck && !code)
       )
-        return new Response('Sign-in stopped. Return to Rabbitry and try again.', {
+        return new Response('Sign-in stopped. Return to RabbitTree and try again.', {
           status: 400,
           headers,
         })
@@ -269,7 +269,7 @@ export function createApp({ origin, login, store }: Config) {
       try {
         user = await login.finish(code, verifier)
       } catch {
-        return new Response('Google sign-in failed. Return to Rabbitry and try again.', {
+        return new Response('Google sign-in failed. Return to RabbitTree and try again.', {
           status: 401,
           headers,
         })

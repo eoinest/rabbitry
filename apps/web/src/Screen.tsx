@@ -33,11 +33,11 @@ export function Frame({
           )}
           <Link
             className={`flex items-center gap-2 text-lg font-semibold tracking-tight ${detail ? 'max-sm:hidden' : ''}`}
-            aria-label="Rabbitry home"
+            aria-label="RabbitTree home"
             to="/"
           >
             <img src="/rabbit.svg" width="27" height="27" alt="" />
-            <span>Rabbitry</span>
+            <span>RabbitTree</span>
           </Link>
           {!empty && (
             <nav className="record-tabs flex gap-1">

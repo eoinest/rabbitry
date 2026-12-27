@@ -52,7 +52,7 @@ test('import is a private page that validates files before saving', async ({ pag
     mimeType: 'application/json',
     buffer: Buffer.from('{}'),
   })
-  await expect(page.getByRole('alert')).toContainText('Invalid Rabbitry backup')
+  await expect(page.getByRole('alert')).toContainText('Invalid RabbitTree backup')
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0)
   await input.setInputFiles({
     name: 'rabbits.csv',
