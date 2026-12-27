@@ -123,7 +123,7 @@ export async function renderPedigreePdf(
   left(ctx, r.gender, 765, RABBIT_ROW_1, 47)
   left(ctx, r.dob, 900, RABBIT_ROW_1, 104)
   left(ctx, r.breeder, 130, RABBIT_ROW_2, 180)
-  left(ctx, r.address, 372, RABBIT_ROW_2, 384)
+  left(ctx, r.address.replace(/\s*\n\s*/g, ', '), 372, RABBIT_ROW_2, 384)
   left(ctx, r.signature, 824, RABBIT_ROW_2, 180)
 
   drawAncestorColumns(page, await doc.embedFont(StandardFonts.TimesRomanBold))

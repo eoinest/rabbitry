@@ -10,7 +10,15 @@ export const judgingFields = {
 } as const satisfies Record<keyof Pedigree['judging'], string>
 export const judgingKeys = Object.keys(judgingFields) as (keyof typeof judgingFields)[]
 
+export interface Breeder {
+  id: string
+  name: string
+  address: string
+}
+
 export interface Animal extends Rabbit {
+  // Linked breeders supply the flat name and address used by pedigree and exchange files.
+  breederId?: string
   // Source CID for matching the original Rabbit Register XML on export.
   xmlId?: string
   // Imported names may be lookup hints. A name typed in the editor is literal.
@@ -46,12 +54,13 @@ export interface Wool {
   notes: string
 }
 export interface Herd {
+  breeders: Breeder[]
   rabbits: Animal[]
   litters: Litter[]
   wool: Wool[]
   originalXml?: string
 }
-export const emptyHerd = (): Herd => ({ rabbits: [], litters: [], wool: [] })
+export const emptyHerd = (): Herd => ({ rabbits: [], litters: [], wool: [], breeders: [] })
 export const newAnimal = (id: string): Animal => ({
   id,
   name: '',
@@ -77,7 +86,7 @@ export const newAnimal = (id: string): Animal => ({
   died: '',
   sold: '',
 })
-export type Kind = 'rabbits' | 'litters' | 'wool'
+export type Kind = 'rabbits' | 'litters' | 'wool' | 'breeders'
 export const archived = (r: Animal) => /^arch/i.test(r.area)
 export const label = (r: Animal) => r.name || r.tattoo || 'Unnamed rabbit'
 
@@ -97,11 +106,66 @@ export function remapRabbitIds(herd: Herd, ids: Map<string, string>): Herd {
   }
 }
 
+// Older snapshots and exchange files store breeder details on each rabbit.
+export type HerdData = Omit<Herd, 'breeders'> & { breeders?: Breeder[] }
+
+// Store each name and address once. The flat Rabbit fields are for exchange files.
+export function linkBreeders(data: HerdData): Herd {
+  const breeders = (data.breeders ?? []).map(({ id, name, address }) => ({ id, name, address }))
+  const ids = new Set(breeders.map((b) => b.id))
+  const key = (name: string, address: string) => JSON.stringify([name, address])
+  const byDetails = new Map(breeders.map((b) => [key(b.name, b.address), b.id]))
+  // Stable across reads of a legacy herd, even before its first save.
+  let next = 1
+  const rabbits = data.rabbits.map((rabbit) => {
+    let breederId = rabbit.breederId
+    if (!breederId) {
+      const { breeder: name, address } = rabbit
+      // An address alone is not enough to identify a breeder. Keep it on the rabbit.
+      if (!name.trim()) return rabbit
+      const details = key(name, address)
+      breederId = byDetails.get(details)
+      if (!breederId) {
+        while (ids.has(String(next))) next++
+        breederId = String(next++)
+        breeders.push({ id: breederId, name, address })
+        byDetails.set(details, breederId)
+      }
+    }
+    return { ...rabbit, breederId, breeder: '', address: '' }
+  })
+  return { ...data, breeders, rabbits }
+}
+
+export function rabbitsWithBreeders(herd: Herd) {
+  const byId = new Map(herd.breeders.map((b) => [b.id, b]))
+  return herd.rabbits.map((r) => {
+    const breeder = r.breederId && byId.get(r.breederId)
+    return breeder ? { ...r, breeder: breeder.name, address: breeder.address } : r
+  })
+}
+
 // Only the save request can contain a single rabbit draft with a blank ID.
-export function isHerd(value: unknown, { allowDraft = false } = {}): value is Herd {
+export function isHerd(value: unknown, { allowDraft = false } = {}): value is HerdData {
   if (typeof value !== 'object' || !value) return false
   const data = Object.fromEntries(Object.entries(value))
   if (typeof (data.originalXml ?? '') !== 'string') return false
+  const breederIds = new Set<string>()
+  if (data.breeders !== undefined) {
+    if (!Array.isArray(data.breeders)) return false
+    for (const breeder of data.breeders) {
+      if (
+        typeof breeder?.id !== 'string' ||
+        !breeder.id ||
+        breederIds.has(breeder.id) ||
+        typeof breeder.name !== 'string' ||
+        !breeder.name.trim() ||
+        typeof breeder.address !== 'string'
+      )
+        return false
+      breederIds.add(breeder.id)
+    }
+  }
   for (const [key, model] of Object.entries({
     rabbits: newAnimal(''),
     litters: {
@@ -133,6 +197,7 @@ export function isHerd(value: unknown, { allowDraft = false } = {}): value is He
       if (!row.id && !(allowDraft && key === 'rabbits' && row.id === '')) return false
       seen.add(row.id)
       if (key === 'rabbits') {
+        if (row.breederId !== undefined && !breederIds.has(row.breederId)) return false
         if (row.xmlId !== undefined && typeof row.xmlId !== 'string') return false
         for (const flag of ['sireTextOnly', 'damTextOnly'])
           if (row[flag] !== undefined && typeof row[flag] !== 'boolean') return false

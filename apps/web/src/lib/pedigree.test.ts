@@ -8,6 +8,20 @@ function rabbit(id: string, name: string, sireId = '', damId = '') {
 }
 
 describe('Preparing a pedigree', () => {
+  it('uses current breeder details for the rabbit and its ancestors', () => {
+    const herd = {
+      ...emptyHerd(),
+      breeders: [{ id: '1', name: 'East Farm', address: 'Salem, OR' }],
+      rabbits: [
+        { ...rabbit('1', 'Kit', '2'), breederId: '1' },
+        { ...rabbit('2', 'Ash'), breederId: '1' },
+      ],
+    }
+    const { pedigree } = preparePedigree(herd, '1')!
+    expect(pedigree.rabbit).toMatchObject({ breeder: 'East Farm', address: 'Salem, OR' })
+    expect(pedigree.ancestors[0].breeder).toBe('East Farm')
+  })
+
   it('uses the linked rabbit’s tree details even when parent names match', () => {
     const herd = {
       ...emptyHerd(),

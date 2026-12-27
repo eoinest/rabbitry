@@ -64,6 +64,7 @@ export function Judging({ rabbit }: { rabbit: Animal }) {
       <Link
         className="link mb-3 inline-flex items-center"
         {...rabbitTarget(user.id, rabbit.id, 'edit')}
+        state
         search
         hash="judging"
       >

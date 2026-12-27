@@ -8,12 +8,12 @@ import {
 import type { QueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { loadHerd } from '../herd.functions'
-import { loginHref } from '../paths'
+import { loginHref, type ListSearch } from '../paths'
 import { Register, unitsKey } from '../Register'
 import stylesheet from '../styles.css?url'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  validateSearch: (search): { q?: string; filter?: string; limit?: number } => {
+  validateSearch: (search): ListSearch => {
     const limit = Number(search.limit)
     return {
       q:
@@ -71,7 +71,7 @@ function Root() {
   const { session, snapshot } = Route.useLoaderData()
   if (!session.user || !snapshot) return <SignIn configured={session.configured} />
   return (
-    <Register user={session.user} snapshot={snapshot}>
+    <Register key={session.user.id} user={session.user} snapshot={snapshot}>
       <Outlet />
     </Register>
   )

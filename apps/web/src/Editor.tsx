@@ -1,6 +1,7 @@
-import { useHydrated, useLocation } from '@tanstack/react-router'
-import { POINT_KEYS } from '@pedigree/iagarb'
+import { Link, useHydrated, useLocation, useSearch } from '@tanstack/react-router'
+import { formatDate, formatGender, POINT_KEYS } from '@pedigree/iagarb'
 import { useRegister } from './Register'
+import { rabbitTarget } from './paths'
 import { weightUnits, displayWeight, toGrams, type WeightUnit } from './weights'
 import { pointLabels } from './Judging'
 import { useMediaQuery } from './useMediaQuery'
@@ -13,6 +14,8 @@ import {
   judgingKeys,
   judgingFields,
   newAnimal,
+  label,
+  type Breeder,
   type Animal,
   type Herd,
   type Kind,
@@ -20,7 +23,7 @@ import {
   type Wool,
 } from '@rabbitry/core/model'
 
-type Row = Animal | Litter | Wool
+type Row = Animal | Litter | Wool | Breeder
 type Props = {
   herd: Herd
   kind: Kind
@@ -44,6 +47,90 @@ function Field({ label, children, wide }: { label: string; children: ReactNode; 
       </span>
       {children}
     </label>
+  )
+}
+
+function BreederFields({
+  breeder,
+  onChange,
+  inline = false,
+}: {
+  breeder: Breeder
+  onChange: (next: Breeder) => void
+  inline?: boolean
+}) {
+  return (
+    <div className="col-span-full grid gap-4">
+      <Field label={inline ? 'Breeder name' : 'Name'}>
+        <input
+          className={input}
+          value={breeder.name}
+          onChange={(event) => onChange({ ...breeder, name: event.target.value })}
+        />
+      </Field>
+      <Field label={inline ? 'Breeder address' : 'Address'}>
+        <textarea
+          className={control + ' min-h-20 py-2'}
+          rows={3}
+          value={breeder.address}
+          onChange={(event) => onChange({ ...breeder, address: event.target.value })}
+        />
+      </Field>
+    </div>
+  )
+}
+
+function BreederRabbits({ id, rabbits }: { id: string; rabbits: Animal[] }) {
+  const search = useSearch({ from: '__root__' })
+  const { user } = useRegister()
+  return (
+    <table className="mt-8 w-full table-fixed text-left text-sm text-neutral-600 wrap-anywhere">
+      <caption className="pb-2 text-left text-lg font-semibold tracking-tight text-neutral-900">
+        Rabbits <span className="ml-1 text-sm font-normal text-neutral-500">{rabbits.length}</span>
+      </caption>
+      <thead className="caption border-b border-neutral-200">
+        <tr className="[&>th]:py-3 [&>th]:font-medium">
+          <th scope="col">Name</th>
+          <th scope="col" className="w-16 sm:w-24">
+            Tattoo
+          </th>
+          <th scope="col" className="hidden w-20 sm:table-cell">
+            Sex
+          </th>
+          <th scope="col" className="hidden w-1/4 sm:table-cell">
+            Breed
+          </th>
+          <th scope="col" className="w-22 text-right sm:w-26">
+            Born
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rabbits.map((r) => (
+          <tr key={r.id} className="border-b border-neutral-100 hover:bg-neutral-50 [&>td]:py-3">
+            <th scope="row" className="pr-3 font-medium">
+              <Link
+                className="flex min-h-11 flex-col justify-center py-2 text-neutral-900 hover:underline max-sm:text-base"
+                {...rabbitTarget(user.id, r.id)}
+                state={{ fromBreeder: { id, search } }}
+              >
+                <span>{label(r)}</span>
+                <span className="text-xs font-normal text-neutral-500 sm:hidden">
+                  {[formatGender(r.sex), r.breed].filter(Boolean).join(' · ')}
+                </span>
+                {archived(r) && (
+                  <span className="text-xs font-normal text-neutral-500">Archived</span>
+                )}
+              </Link>
+            </th>
+            <td className="pr-2">{r.tattoo || '—'}</td>
+            <td className="hidden sm:table-cell">{formatGender(r.sex) || '—'}</td>
+            <td className="hidden pr-2 sm:table-cell">{r.breed || '—'}</td>
+            <td className="text-right">{formatDate(r.dob) || '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
@@ -99,13 +186,18 @@ function Picker({
   )
 }
 
-export function blank(herd: Herd, kind: Kind): Row {
-  if (kind === 'rabbits') return newAnimal('')
-  const ids = herd[kind].map((row) => row.id)
+function nextId(rows: Row[]) {
+  const ids = rows.map((row) => row.id)
   let n = ids.reduce((max, id) => (Number.isSafeInteger(+id) ? Math.max(max, +id) : max), 0) + 1
   if (!Number.isSafeInteger(n)) n = 1
   while (ids.includes(String(n))) n++
-  const id = String(n)
+  return String(n)
+}
+
+export function blank(herd: Herd, kind: Kind): Row {
+  if (kind === 'rabbits') return newAnimal('')
+  const id = nextId(herd[kind])
+  if (kind === 'breeders') return { id, name: '', address: '' }
   if (kind === 'litters')
     return {
       id,
@@ -217,6 +309,23 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
   const [before] = useState<Row>(() => herd[kind].find((r) => r.id === id) ?? blank(herd, kind))
   const [row, setRow] = useState<Row>(before)
   const [error, setError] = useState('')
+  const [newBreeder, setNewBreeder] = useState<Breeder | null>(null)
+  const breeders = useMemo(
+    () =>
+      [...herd.breeders].sort(
+        (a, b) => a.name.localeCompare(b.name, 'en') || a.address.localeCompare(b.address, 'en'),
+      ),
+    [herd.breeders],
+  )
+  const linked = useMemo(
+    () =>
+      kind === 'breeders' && id
+        ? herd.rabbits
+            .filter((r) => r.breederId === id)
+            .sort((a, b) => label(a).localeCompare(label(b), 'en'))
+        : [],
+    [kind, id, herd.rabbits],
+  )
   const [sires, dams] = useMemo(() => {
     const blocked = kind === 'rabbits' ? descendants(herd.rabbits, before.id) : new Set<string>()
     // Allow an existing anomalous link to survive unrelated edits.
@@ -280,10 +389,29 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
     if (busy) return
     const problem = validate(row, before, herd, !id)
     if (problem) return setError(problem)
-    const items = herd[kind]
-    onSave({ ...herd, [kind]: id ? items.map((r) => (r.id === id ? row : r)) : [...items, row] })
+    let next = row
+    let data = herd
+    const draft = 'notes' in row ? newBreeder : row
+    if (draft) {
+      const breeder = { ...draft, name: draft.name.trim(), address: draft.address.trim() }
+      if (!breeder.name) return setError('Enter a breeder name.')
+      const match = herd.breeders.find(
+        (b) => b.id !== breeder.id && b.name === breeder.name && b.address === breeder.address,
+      )
+      if ('sex' in row) {
+        if (!match) data = { ...herd, breeders: [...herd.breeders, breeder] }
+        next = { ...row, breederId: (match ?? breeder).id }
+      } else {
+        if (match) return setError('A breeder with this name and address already exists.')
+        next = breeder
+      }
+    }
+    const items = data[kind]
+    onSave({ ...data, [kind]: id ? items.map((r) => (r.id === id ? next : r)) : [...items, next] })
   }
-  const title = { rabbits: 'rabbit', litters: 'litter', wool: 'wool record' }[kind]
+  const title = { rabbits: 'rabbit', litters: 'litter', wool: 'wool record', breeders: 'breeder' }[
+    kind
+  ]
   const heading = (
     <h1 className="text-center text-base font-semibold tracking-tight sm:text-left sm:text-xl">
       {id ? 'Edit' : 'New'} {title}
@@ -332,6 +460,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
         className="record-fields grid w-full min-w-0 grid-cols-2 gap-4 sm:grid-cols-4"
         disabled={busy}
       >
+        {!('notes' in row) && <BreederFields breeder={row} onChange={patch} />}
         {'sex' in row && 'sex' in before && (
           <>
             {field(row, 'name', 'Name', 'text', true)}
@@ -368,9 +497,51 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
                 patch({ damId, damName, damTextOnly: damName ? true : undefined })
               }
             />
-            {field(row, 'breeder', 'Breeder', 'text', true)}
+            <Field label="Breeder" wide>
+              <select
+                className={input}
+                value={newBreeder ? 'add' : row.breederId ? 'id:' + row.breederId : ''}
+                onChange={(event) => {
+                  const value = event.target.value
+                  const breeder = breeders.find((b) => 'id:' + b.id === value)
+                  setNewBreeder(
+                    value === 'add'
+                      ? {
+                          id: nextId(breeders),
+                          name: '',
+                          address: row.breederId ? '' : row.address,
+                        }
+                      : null,
+                  )
+                  patch({ breederId: breeder?.id, address: '' })
+                }}
+              >
+                <option value="">None</option>
+                {breeders.map((b) => (
+                  <option key={b.id} value={'id:' + b.id}>
+                    {[b.name, b.address].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+                <option value="add">Add breeder…</option>
+              </select>
+            </Field>
             {weightField(row, 'weight', 'Weight', bodyUnit)}
             {field(row, 'registration', 'Registration')}
+            {newBreeder && (
+              <BreederFields
+                inline
+                breeder={newBreeder}
+                onChange={(next) => {
+                  setNewBreeder(next)
+                  setError('')
+                }}
+              />
+            )}
+            {!newBreeder &&
+              !row.breederId &&
+              before.address &&
+              !before.breederId &&
+              field(row, 'address', 'Breeder address', 'text', true)}
             <details className="col-span-full">
               <summary className="cursor-pointer text-sm max-sm:py-3 text-neutral-600 hover:text-black">
                 More details
@@ -378,7 +549,6 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
               <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
                 {field(row, 'callName', 'Call name', 'text', true)}
                 {field(row, 'owner', 'Owner', 'text', true)}
-                {field(row, 'address', 'Address', 'text', true)}
                 {field(row, 'sold', 'Date sold', 'date')}
                 {field(row, 'died', 'Date of death', 'date')}
                 {field(row, 'gwAw', 'GW/AW', 'text', true)}
@@ -491,16 +661,18 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
             {weightField(row, 'bodyWeight', 'Body weight', bodyUnit)}
           </>
         )}
-        <div className="col-span-full">
-          <Field label="Notes">
-            <textarea
-              className={control + ' min-h-20 py-2'}
-              rows={3}
-              value={row.notes}
-              onChange={(e) => patch({ notes: e.target.value })}
-            />
-          </Field>
-        </div>
+        {'notes' in row && (
+          <div className="col-span-full">
+            <Field label="Notes">
+              <textarea
+                className={control + ' min-h-20 py-2'}
+                rows={3}
+                value={row.notes}
+                onChange={(e) => patch({ notes: e.target.value })}
+              />
+            </Field>
+          </div>
+        )}
       </fieldset>
       {!mobile && alert}
       <div className="mt-6 flex justify-end gap-3">
@@ -513,9 +685,23 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
             onError={setError}
           />
         )}
+        {id && !('notes' in before) && !linked.length && (
+          <button
+            type="button"
+            disabled={busy}
+            className="mr-auto max-sm:min-h-11 text-sm font-medium text-red-700 hover:underline"
+            onClick={() => {
+              if (window.confirm('Delete ' + before.name + '?'))
+                onSave({ ...herd, breeders: herd.breeders.filter((b) => b.id !== id) })
+            }}
+          >
+            Delete breeder
+          </button>
+        )}
         {!mobile && cancel}
         {!mobile && submit}
       </div>
+      {linked.length > 0 && <BreederRabbits id={id} rabbits={linked} />}
     </form>
   )
 }

@@ -83,6 +83,9 @@ test.describe('touch', () => {
     await expect(page.getByRole('listbox')).toHaveCount(0)
     await page.getByRole('button', { name: 'Save' }).tap()
     await expect(page.locator('dl')).toContainText('Outside buck #7')
-    await expect(page.locator('dl').getByRole('link')).toHaveText(['Clover'])
+    const parents = page
+      .locator('dl > div')
+      .filter({ has: page.locator('dt', { hasText: /^(Sire|Dam)$/ }) })
+    await expect(parents.getByRole('link')).toHaveText(['Clover'])
   })
 })

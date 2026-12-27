@@ -34,6 +34,7 @@ test('restoring the current backup assigns fresh UUIDs and reconnects the pedigr
   await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('link', { name: 'Ash' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Fern Lane' })).toBeVisible()
   await page.goto(original!)
   await expect(page.getByText(/Record not found/)).toBeVisible()
 })

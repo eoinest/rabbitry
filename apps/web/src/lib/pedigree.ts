@@ -1,5 +1,5 @@
 import { ANCESTOR_SLOTS, buildPedigree, emptyAncestor, formatDate } from '@pedigree/iagarb'
-import type { Herd } from '@rabbitry/core/model'
+import { rabbitsWithBreeders, type Herd } from '@rabbitry/core/model'
 
 export function preparePedigree(herd: Herd, id: string) {
   const normalize = (name: string) => name.trim().toLowerCase()
@@ -11,7 +11,7 @@ export function preparePedigree(herd: Herd, id: string) {
 
   // Resolve names only for name-only imports with a single possible match.
   // Blank the lookup hints so the renderer cannot silently guess another ID.
-  const rabbits = herd.rabbits.map((r) => ({
+  const rabbits = rabbitsWithBreeders(herd).map((r) => ({
     ...r,
     sireId: r.sireId || (!r.sireTextOnly && unique.get(normalize(r.sireName))) || '',
     damId: r.damId || (!r.damTextOnly && unique.get(normalize(r.damName))) || '',

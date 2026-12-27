@@ -2,7 +2,7 @@ import { createFileRoute, Link, useHydrated, useNavigate } from '@tanstack/react
 import { FolderOpen } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { importXml, importCsv } from '@rabbitry/core/exchange'
-import { isHerd, type Herd } from '@rabbitry/core/model'
+import { isHerd, linkBreeders, type Herd } from '@rabbitry/core/model'
 import { review } from '@rabbitry/core/review'
 import { downloadHerd } from '../download'
 import { useRegister } from '../Register'
@@ -16,7 +16,7 @@ function backup(text: string): Herd {
   const { schema, data } = JSON.parse(text)
   if (schema !== 'rabbitry-1' || !isHerd(data)) throw new Error('Invalid RabbitTree backup.')
   if (data.originalXml) importXml(data.originalXml)
-  return data
+  return linkBreeders(data)
 }
 
 function count(n: number, label: string) {
@@ -110,6 +110,7 @@ function ImportPage() {
                 {count(preview.rabbits.length, 'rabbit')} ·{' '}
                 {count(preview.litters.length, 'litter')} ·{' '}
                 {count(preview.wool.length, 'wool record')}
+                {preview.breeders.length > 0 && ' · ' + count(preview.breeders.length, 'breeder')}
               </p>
             </div>
             <p className="text-neutral-600">

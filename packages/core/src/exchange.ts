@@ -1,6 +1,9 @@
 import { parseCsv, parseKinTrackCsv, emptyPoints, POINT_KEYS } from '@pedigree/iagarb'
 import {
   newAnimal,
+  linkBreeders,
+  rabbitsWithBreeders,
+  type HerdData,
   remapRabbitIds,
   label,
   judgingFields,
@@ -61,12 +64,12 @@ function unique(rows: { id: string }[], label: string) {
   }
 }
 
-function validate(herd: Herd) {
+function validate(herd: HerdData) {
   if (!herd.rabbits.length && !herd.originalXml) throw new Error('No rabbits found in this file.')
   unique(herd.rabbits, 'rabbits')
   unique(herd.litters, 'litters')
   unique(herd.wool, 'wool')
-  return herd
+  return linkBreeders(herd)
 }
 
 // Patch only edited fields. This preserves original identifiers, date
@@ -233,7 +236,7 @@ export function exportXml(data: Herd): string {
   const herd = remapRabbitIds(data, ids)
   unique(herd.rabbits, 'rabbits')
   const root = parse(herd.originalXml || '<ExportedData><Animals/></ExportedData>')
-  const animals = sync(root, 'Animals', herd.rabbits, readAnimal, writeAnimal)
+  const animals = sync(root, 'Animals', rabbitsWithBreeders(herd), readAnimal, writeAnimal)
   const litters = sync(root, 'Litters', herd.litters, readLitter, (r) => ({
     ID: r.id,
     SIREIDKEY: r.sireId,
@@ -302,7 +305,7 @@ export function exportCsv(herd: Herd) {
     'RabbitTree dam text only',
     ...judgingKeys.map((key) => 'Judging ' + judgingFields[key]),
   ]
-  const rows = herd.rabbits.map((r) =>
+  const rows = rabbitsWithBreeders(herd).map((r) =>
     csvLine(
       [
         r.id,

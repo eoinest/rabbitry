@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useHydrated, useLocation, useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowLeft, Plus, Rabbit, Layers, Scissors, Download } from 'lucide-react'
+import { Plus, Rabbit, Layers, Scissors, Download, ContactRound } from 'lucide-react'
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { Editor } from './Editor'
-import { Records, Detail, sections, initialList } from './Records'
+import { Records, Detail, RabbitBackLink, sections, initialList } from './Records'
 import { useRegister } from './Register'
 import { AccountMenu } from './AccountMenu'
 import { lists, loginHref, rabbitTarget } from './paths'
 
-const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors }
+const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors, breeders: ContactRound }
 
 export function Frame({
   kind,
@@ -21,16 +21,11 @@ export function Frame({
   detail?: boolean
   children: ReactNode
 }) {
-  const { empty } = useRegister()
   return (
-    <div className={!empty && !editing ? 'with-tabs' : ''}>
+    <div className={!editing ? 'with-tabs' : ''}>
       <header className={`border-b border-neutral-100 ${editing ? 'max-sm:hidden' : ''}`}>
         <div className="mx-auto flex h-14 max-w-5xl sm:h-16 items-center gap-2 px-4 sm:gap-5 sm:px-6">
-          {detail && (
-            <Link className="soft -ml-3 sm:hidden" to="/rabbits" search>
-              <ArrowLeft size={17} /> Rabbits
-            </Link>
-          )}
+          {detail && <RabbitBackLink className="soft -ml-3 sm:hidden" />}
           <Link
             className={`flex items-center gap-2 text-lg font-semibold tracking-tight ${detail ? 'max-sm:hidden' : ''}`}
             aria-label="RabbitTree home"
@@ -39,25 +34,23 @@ export function Frame({
             <img src="/rabbit.svg" width="27" height="27" alt="" />
             <span>RabbitTree</span>
           </Link>
-          {!empty && (
-            <nav className="record-tabs flex gap-1">
-              {(['rabbits', 'litters', 'wool'] as const).map((k) => {
-                const Icon = icons[k]
-                return (
-                  <Link
-                    className="rounded-lg px-2 py-2 text-sm text-neutral-500 hover:bg-neutral-50 aria-[current=page]:font-medium aria-[current=page]:text-neutral-950"
-                    key={k}
-                    aria-current={k === kind ? 'page' : undefined}
-                    to={lists[k]}
-                    search={detail && k === kind ? true : {}}
-                  >
-                    <Icon size={20} strokeWidth={1.7} className="sm:hidden" />
-                    {sections[k]}
-                  </Link>
-                )
-              })}
-            </nav>
-          )}
+          <nav className="record-tabs flex gap-1">
+            {(['rabbits', 'litters', 'wool', 'breeders'] as const).map((k) => {
+              const Icon = icons[k]
+              return (
+                <Link
+                  className="rounded-lg px-2 py-2 text-sm text-neutral-500 hover:bg-neutral-50 aria-[current=page]:font-medium aria-[current=page]:text-neutral-950"
+                  key={k}
+                  aria-current={k === kind ? 'page' : undefined}
+                  to={lists[k]}
+                  search={detail && k === kind ? true : {}}
+                >
+                  <Icon size={20} strokeWidth={1.7} className="sm:hidden" />
+                  {sections[k]}
+                </Link>
+              )
+            })}
+          </nav>
           <AccountMenu allowImport={!editing} />
         </div>
       </header>
@@ -154,7 +147,7 @@ export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
   if (id && !herd[kind].some((row) => row.id === id)) return <Missing kind={kind} />
   function back() {
     if (id && kind === 'rabbits')
-      return navigate({ ...rabbitTarget(user.id, id), search: true, replace: true })
+      return navigate({ ...rabbitTarget(user.id, id), state: true, search: true, replace: true })
     return navigate({ to: lists[kind], search: true, replace: true })
   }
   async function save(data: Herd) {
@@ -165,6 +158,7 @@ export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
       if (kind === 'rabbits' && rabbitId && (!id || data.rabbits.some((r) => r.id === id))) {
         await navigate({
           ...rabbitTarget(user.id, rabbitId),
+          state: true,
           search: true,
           replace: true,
         })

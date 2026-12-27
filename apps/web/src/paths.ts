@@ -1,11 +1,26 @@
 import { notFound } from '@tanstack/react-router'
 import type { Kind } from '@rabbitry/core/model'
 
-export const lists = { rabbits: '/rabbits', litters: '/litters', wool: '/wool' } as const
+export type ListSearch = { q?: string; filter?: string; limit?: number }
+
+// Remember the table that opened this rabbit without changing its shareable URL.
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    fromBreeder?: { id: string; search: ListSearch }
+  }
+}
+
+export const lists = {
+  rabbits: '/rabbits',
+  litters: '/litters',
+  wool: '/wool',
+  breeders: '/breeders',
+} as const
 export const createPaths = {
   rabbits: '/rabbits/new',
   litters: '/litters/new',
   wool: '/wool/new',
+  breeders: '/breeders/new',
 } as const
 const editPaths = {
   litters: '/litters/$id/edit',
@@ -36,7 +51,12 @@ export function validateRabbitPath({ userId, rabbitId }: { userId: string; rabbi
   if (!/^[a-f0-9]{32}$/.test(userId) || !rabbitUuid.test(rabbitId)) throw notFound()
 }
 
+export function breederTarget(userId: string, id: string) {
+  return { to: '/$userId/breeders/$id/edit', params: { userId, id: recordSegment(id) } } as const
+}
+
 export function recordTarget(kind: Kind, id: string, userId: string) {
+  if (kind === 'breeders') return breederTarget(userId, id)
   return kind === 'rabbits'
     ? rabbitTarget(userId, id)
     : { to: editPaths[kind], params: { id: recordSegment(id) } }

@@ -15,6 +15,8 @@ import { Route as ImportRouteImport } from './routes/import'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UserIdRabbitIdRouteImport } from './routes/$userId.$rabbitId'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
+import { Route as BreedersIndexRouteImport } from './routes/breeders.index'
+import { Route as BreedersNewRouteImport } from './routes/breeders.new'
 import { Route as LittersIndexRouteImport } from './routes/litters.index'
 import { Route as LittersNewRouteImport } from './routes/litters.new'
 import { Route as RabbitsIndexRouteImport } from './routes/rabbits.index'
@@ -23,6 +25,7 @@ import { Route as WoolIndexRouteImport } from './routes/wool.index'
 import { Route as WoolNewRouteImport } from './routes/wool.new'
 import { Route as LittersIdEditRouteImport } from './routes/litters.$id.edit'
 import { Route as WoolIdEditRouteImport } from './routes/wool.$id.edit'
+import { Route as UserIdBreedersIdEditRouteImport } from './routes/$userId.breeders.$id.edit'
 import { Route as UserIdRabbitsRabbitIdEditRouteImport } from './routes/$userId.rabbits.$rabbitId.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +56,16 @@ const UserIdRabbitIdRoute = UserIdRabbitIdRouteImport.update({
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BreedersIndexRoute = BreedersIndexRouteImport.update({
+  id: '/breeders/',
+  path: '/breeders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BreedersNewRoute = BreedersNewRouteImport.update({
+  id: '/breeders/new',
+  path: '/breeders/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LittersIndexRoute = LittersIndexRouteImport.update({
@@ -95,6 +108,11 @@ const WoolIdEditRoute = WoolIdEditRouteImport.update({
   path: '/wool/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UserIdBreedersIdEditRoute = UserIdBreedersIdEditRouteImport.update({
+  id: '/$userId/breeders/$id/edit',
+  path: '/$userId/breeders/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UserIdRabbitsRabbitIdEditRoute =
   UserIdRabbitsRabbitIdEditRouteImport.update({
     id: '/$userId/rabbits/$rabbitId/edit',
@@ -109,14 +127,17 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
+  '/breeders/new': typeof BreedersNewRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
   '/wool/new': typeof WoolNewRoute
+  '/breeders/': typeof BreedersIndexRoute
   '/litters/': typeof LittersIndexRoute
   '/rabbits/': typeof RabbitsIndexRoute
   '/wool/': typeof WoolIndexRoute
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
+  '/$userId/breeders/$id/edit': typeof UserIdBreedersIdEditRoute
   '/$userId/rabbits/$rabbitId/edit': typeof UserIdRabbitsRabbitIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -126,14 +147,17 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
+  '/breeders/new': typeof BreedersNewRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
   '/wool/new': typeof WoolNewRoute
+  '/breeders': typeof BreedersIndexRoute
   '/litters': typeof LittersIndexRoute
   '/rabbits': typeof RabbitsIndexRoute
   '/wool': typeof WoolIndexRoute
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
+  '/$userId/breeders/$id/edit': typeof UserIdBreedersIdEditRoute
   '/$userId/rabbits/$rabbitId/edit': typeof UserIdRabbitsRabbitIdEditRoute
 }
 export interface FileRoutesById {
@@ -144,14 +168,17 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
+  '/breeders/new': typeof BreedersNewRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
   '/wool/new': typeof WoolNewRoute
+  '/breeders/': typeof BreedersIndexRoute
   '/litters/': typeof LittersIndexRoute
   '/rabbits/': typeof RabbitsIndexRoute
   '/wool/': typeof WoolIndexRoute
   '/litters/$id/edit': typeof LittersIdEditRoute
   '/wool/$id/edit': typeof WoolIdEditRoute
+  '/$userId/breeders/$id/edit': typeof UserIdBreedersIdEditRoute
   '/$userId/rabbits/$rabbitId/edit': typeof UserIdRabbitsRabbitIdEditRoute
 }
 export interface FileRouteTypes {
@@ -163,14 +190,17 @@ export interface FileRouteTypes {
     | '/settings'
     | '/$userId/$rabbitId'
     | '/api/$'
+    | '/breeders/new'
     | '/litters/new'
     | '/rabbits/new'
     | '/wool/new'
+    | '/breeders/'
     | '/litters/'
     | '/rabbits/'
     | '/wool/'
     | '/litters/$id/edit'
     | '/wool/$id/edit'
+    | '/$userId/breeders/$id/edit'
     | '/$userId/rabbits/$rabbitId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -180,14 +210,17 @@ export interface FileRouteTypes {
     | '/settings'
     | '/$userId/$rabbitId'
     | '/api/$'
+    | '/breeders/new'
     | '/litters/new'
     | '/rabbits/new'
     | '/wool/new'
+    | '/breeders'
     | '/litters'
     | '/rabbits'
     | '/wool'
     | '/litters/$id/edit'
     | '/wool/$id/edit'
+    | '/$userId/breeders/$id/edit'
     | '/$userId/rabbits/$rabbitId/edit'
   id:
     | '__root__'
@@ -197,14 +230,17 @@ export interface FileRouteTypes {
     | '/settings'
     | '/$userId/$rabbitId'
     | '/api/$'
+    | '/breeders/new'
     | '/litters/new'
     | '/rabbits/new'
     | '/wool/new'
+    | '/breeders/'
     | '/litters/'
     | '/rabbits/'
     | '/wool/'
     | '/litters/$id/edit'
     | '/wool/$id/edit'
+    | '/$userId/breeders/$id/edit'
     | '/$userId/rabbits/$rabbitId/edit'
   fileRoutesById: FileRoutesById
 }
@@ -215,14 +251,17 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   UserIdRabbitIdRoute: typeof UserIdRabbitIdRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  BreedersNewRoute: typeof BreedersNewRoute
   LittersNewRoute: typeof LittersNewRoute
   RabbitsNewRoute: typeof RabbitsNewRoute
   WoolNewRoute: typeof WoolNewRoute
+  BreedersIndexRoute: typeof BreedersIndexRoute
   LittersIndexRoute: typeof LittersIndexRoute
   RabbitsIndexRoute: typeof RabbitsIndexRoute
   WoolIndexRoute: typeof WoolIndexRoute
   LittersIdEditRoute: typeof LittersIdEditRoute
   WoolIdEditRoute: typeof WoolIdEditRoute
+  UserIdBreedersIdEditRoute: typeof UserIdBreedersIdEditRoute
   UserIdRabbitsRabbitIdEditRoute: typeof UserIdRabbitsRabbitIdEditRoute
 }
 
@@ -268,6 +307,20 @@ declare module '@tanstack/react-router' {
       path: '/api/$'
       fullPath: '/api/$'
       preLoaderRoute: typeof ApiSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/breeders/': {
+      id: '/breeders/'
+      path: '/breeders'
+      fullPath: '/breeders/'
+      preLoaderRoute: typeof BreedersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/breeders/new': {
+      id: '/breeders/new'
+      path: '/breeders/new'
+      fullPath: '/breeders/new'
+      preLoaderRoute: typeof BreedersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/litters/': {
@@ -326,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WoolIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$userId/breeders/$id/edit': {
+      id: '/$userId/breeders/$id/edit'
+      path: '/$userId/breeders/$id/edit'
+      fullPath: '/$userId/breeders/$id/edit'
+      preLoaderRoute: typeof UserIdBreedersIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$userId/rabbits/$rabbitId/edit': {
       id: '/$userId/rabbits/$rabbitId/edit'
       path: '/$userId/rabbits/$rabbitId/edit'
@@ -343,14 +403,17 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   UserIdRabbitIdRoute: UserIdRabbitIdRoute,
   ApiSplatRoute: ApiSplatRoute,
+  BreedersNewRoute: BreedersNewRoute,
   LittersNewRoute: LittersNewRoute,
   RabbitsNewRoute: RabbitsNewRoute,
   WoolNewRoute: WoolNewRoute,
+  BreedersIndexRoute: BreedersIndexRoute,
   LittersIndexRoute: LittersIndexRoute,
   RabbitsIndexRoute: RabbitsIndexRoute,
   WoolIndexRoute: WoolIndexRoute,
   LittersIdEditRoute: LittersIdEditRoute,
   WoolIdEditRoute: WoolIdEditRoute,
+  UserIdBreedersIdEditRoute: UserIdBreedersIdEditRoute,
   UserIdRabbitsRabbitIdEditRoute: UserIdRabbitsRabbitIdEditRoute,
 }
 export const routeTree = rootRouteImport

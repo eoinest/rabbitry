@@ -1,6 +1,13 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { parse, serialize } from 'cookie'
-import { emptyHerd, isHerd, remapRabbitIds, type Herd } from '@rabbitry/core/model'
+import {
+  emptyHerd,
+  isHerd,
+  remapRabbitIds,
+  linkBreeders,
+  type Herd,
+  type HerdData,
+} from '@rabbitry/core/model'
 import type { store as database, Identity } from '@rabbitry/db'
 import type { googleLogin } from './google.js'
 
@@ -48,7 +55,7 @@ async function readBody(req: Request) {
 
 // A submitted key can identify an existing rabbit in this account or link imported
 // rows to one another. Only the server assigns new rabbit IDs.
-function assignRabbitIds(data: Herd, previous: Herd) {
+function assignRabbitIds(data: Herd, previous: HerdData) {
   const existing = new Map(previous.rabbits.map((r) => [r.id, r]))
   const ids = new Map<string, string>()
   const rabbits = data.rabbits.map((rabbit) => {
@@ -118,7 +125,11 @@ export function createApp({ origin, login, store }: Config) {
     if (!isHerd(data)) throw new Error('Invalid saved herd')
     return {
       session: session(user),
-      snapshot: { version: herd?.version ?? 0, data, imperial: herd?.imperial ?? false },
+      snapshot: {
+        version: herd?.version ?? 0,
+        data: linkBreeders(data),
+        imperial: herd?.imperial ?? false,
+      },
     }
   }
 
@@ -158,6 +169,8 @@ export function createApp({ origin, login, store }: Config) {
       status: 409,
       error: 'This herd changed in another tab. Reload before saving again.',
     }
+    if ('userId' in payload && payload.userId !== accountId(user))
+      return { status: 409, error: 'Your account changed. Reload before saving again.' }
     if (email !== user.email) return conflict
     const replace = 'replace' in payload && payload.replace
     const current = version && !replace ? await store.read(user.ownerId) : null
@@ -165,7 +178,7 @@ export function createApp({ origin, login, store }: Config) {
     const previous = current?.data ?? emptyHerd()
     if (!isHerd(previous)) throw new Error('Invalid saved herd')
 
-    const { herd, createdRabbitId } = assignRabbitIds(payload.data, previous)
+    const { herd, createdRabbitId } = assignRabbitIds(linkBreeders(payload.data), previous)
     if ('highestDeletedRabbitId' in herd) delete herd.highestDeletedRabbitId
     const snapshot = JSON.stringify(herd)
     if (Buffer.byteLength(snapshot) > limit)
@@ -288,7 +301,13 @@ export function createApp({ origin, login, store }: Config) {
       const user = await identity(req)
       if (!user) return json({ error: 'Sign in to access your herd.' }, 401)
       const herd = await store.read(user.ownerId)
-      return json({ version: herd?.version ?? 0, data: herd?.data ?? null, email: user.email })
+      const data = herd?.data
+      if (data != null && !isHerd(data)) throw new Error('Invalid saved herd')
+      return json({
+        version: herd?.version ?? 0,
+        data: data ? linkBreeders(data) : null,
+        email: user.email,
+      })
     }
     if (pathname === '/api/herd' && method === 'PUT') {
       const { status, ...result } = await save(req, await readBody(req))

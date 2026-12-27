@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import { parseKinTrackCsv } from '@pedigree/iagarb'
-import { remapRabbitIds } from './model'
+import { rabbitsWithBreeders, remapRabbitIds } from './model'
 import { exportCsv, exportXml, importCsv, importXml } from './exchange'
 
 const xml = `<ExportedData>
@@ -191,4 +191,37 @@ it('uses source CIDs for XML after remapping rabbit, litter and wool links', () 
   const result = importXml(edited)
   expect(result.rabbits[0]).toMatchObject({ id: '8', name: 'Fern', sireId: '9' })
   expect(result.wool[0].rabbitId).toBe('8')
+})
+
+it('links matching breeder details and keeps same-name breeders at different addresses distinct', () => {
+  const herd = importCsv(
+    'Id,Name,Breeder,address\n1,Fern,Hill Farm,1 East Road\n2,Ash,Hill Farm,1 East Road\n3,Ivy,Hill Farm,2 West Road\n4,Kit,,Unattributed',
+  )
+  expect(herd.breeders).toHaveLength(2)
+  const [east, west] = herd.breeders
+  expect(herd.rabbits.map((r) => r.breederId)).toEqual([east.id, east.id, west.id, undefined])
+  expect(herd.rabbits[3].address).toBe('Unattributed')
+  east.name = 'East Farm'
+  east.address = '33 Main St\nSalem, OR'
+  for (const result of [importCsv(exportCsv(herd)), importXml(exportXml(herd))]) {
+    expect(result.breeders).toEqual(herd.breeders)
+    const rabbits = rabbitsWithBreeders(result)
+    expect(rabbits[1]).toMatchObject({ breeder: east.name, address: east.address })
+    expect(rabbits[2]).toMatchObject({ breeder: west.name, address: west.address })
+    expect(result.rabbits[3].address).toBe('Unattributed')
+  }
+})
+
+it('preserves original breeder fields until an edit and updates linked records on export', () => {
+  const source = xml.replaceAll(
+    '<Sex>',
+    '<Breeder1>Fern Lane</Breeder1><Breeder2>Salem</Breeder2><Sex>',
+  )
+  const herd = importXml(source)
+  expect(herd.breeders).toHaveLength(1)
+  expect(exportXml(herd)).toBe(source)
+  herd.breeders[0].address = 'Portland'
+  const edited = exportXml(herd)
+  expect(edited.match(/<Breeder2>Portland<\/Breeder2>/g)).toHaveLength(2)
+  expect(edited).toContain('<Custom><Info>preserved')
 })

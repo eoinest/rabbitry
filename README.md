@@ -6,6 +6,7 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 
 ## Everyday use
 
+- Use **Breeders** to save a name and optional address in your account. Choose a breeder or add one when editing a rabbit. Editing a breeder updates every linked rabbit. Choose **None** to unlink a rabbit. You can delete a breeder once no rabbits use it.
 - Choose a breed or enter a custom one. Browse offspring and restore imported archived rabbits.
 - In a rabbit’s **Sire** and **Dam** fields, search by name or tattoo and choose a suggestion to link a rabbit. You can also type any text and leave the field without choosing. It stays plain text on the record and pedigree.
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
@@ -34,7 +35,7 @@ Sign in with Google to use RabbitTree. Each account has its own versioned herd i
 
 | Format              | Contents                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| RabbitTree JSON     | Full backup for restoring in RabbitTree                                                                      |
+| RabbitTree JSON     | Full backup including breeders without linked rabbits                                                        |
 | Rabbit Register XML | Rabbits, litters and wool, with the source XML preserved for additional fields, contacts and journal entries |
 | Kintraks CSV        | Rabbits, including parent references and pedigree fields, for use with the standalone pedigree tool          |
 | Horizontal tree PDF | Color-coded pedigree with parents, grandparents and great-grandparents on one landscape page                 |

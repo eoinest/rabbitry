@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { newAnimal, type Herd } from '@rabbitry/core/model'
+import { newAnimal, type Herd, type HerdData } from '@rabbitry/core/model'
 import type { Identity, store } from '@rabbitry/db'
 import { createApp } from './app'
 
@@ -14,7 +14,7 @@ const user = {
 }
 // A printed URL must keep working across releases for the same Google subject.
 const id = '5ea837713e61d9db035105e53d5a586b'
-const data = { rabbits: [], litters: [], wool: [] }
+const data = { rabbits: [], litters: [], wool: [], breeders: [] }
 const login = {
   async photo(picture: string) {
     assert.equal(picture, user.picture)
@@ -31,7 +31,7 @@ const login = {
   },
 }
 
-function start(configured = true, seed?: Herd) {
+function start(configured = true, seed?: HerdData) {
   const sessions = new Map<string, Identity>()
   let saved: Awaited<ReturnType<typeof store.read>> = seed
     ? { data: JSON.parse(JSON.stringify(seed)), version: 1, imperial: false }
@@ -293,4 +293,38 @@ test('unit changes require the original signed-in account and leave herd version
   assert.equal((await initial(cookie)).snapshot?.imperial, false)
   assert.deepEqual(await update(id), { status: 200, imperial: true })
   assert.deepEqual((await initial(cookie)).snapshot, { version: 1, data, imperial: true })
+})
+
+test('legacy herds gain stable local breeder links and writes reject invalid or missing breeders', async () => {
+  const rabbit = { ...newAnimal('rabbit'), breeder: 'West Field', address: '32 West Avenue' }
+  const { api, initial, sessions } = start(true, { rabbits: [rabbit], litters: [], wool: [] })
+  const cookie = '__Host-rabbitry-session=test'
+  sessions.set(createHash('sha256').update('test').digest('hex'), user)
+  const herd = (await initial(cookie)).snapshot!.data
+  const breeder = herd.breeders[0]
+  assert.deepEqual(breeder, {
+    id: herd.rabbits[0].breederId,
+    name: rabbit.breeder,
+    address: rabbit.address,
+  })
+  assert.deepEqual((await initial(cookie)).snapshot?.data, herd)
+  const put = (breeders: unknown) =>
+    api('herd', {
+      method: 'PUT',
+      headers: { cookie, origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ email: user.email, version: 1, data: { ...herd, breeders } }),
+    })
+  for (const invalid of [
+    [],
+    [breeder, breeder],
+    [{ ...breeder, name: ' ' }],
+    [{ ...breeder, address: null }],
+    [{ ...breeder, id: 'unrelated' }],
+  ])
+    assert.equal((await put(invalid)).status, 400)
+  assert.equal((await put([{ ...breeder, address: 'Updated' }])).status, 200)
+  const saved = (await initial(cookie)).snapshot!
+  assert.equal(saved.version, 2)
+  assert.equal(saved.data.breeders[0].address, 'Updated')
+  assert.equal(saved.data.rabbits[0].breederId, breeder.id)
 })

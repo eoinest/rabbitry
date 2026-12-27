@@ -1,5 +1,5 @@
-import { Link } from '@tanstack/react-router'
-import { createPaths, rabbitTarget, recordTarget } from './paths'
+import { Link, useHydrated, useLocation } from '@tanstack/react-router'
+import { breederTarget, createPaths, rabbitTarget, recordTarget } from './paths'
 import { useRegister } from './Register'
 import { weightUnits, displayWeight } from './weights'
 import { RabbitExport } from './RabbitExport'
@@ -9,8 +9,18 @@ import { archived, label, type Herd, type Kind } from '@rabbitry/core/model'
 import { formatDate, formatGender } from '@pedigree/iagarb'
 import { ChevronRight, ArrowLeft, Plus, Search } from 'lucide-react'
 import type { Issue } from '@rabbitry/core/review'
-export const sections = { rabbits: 'Rabbits', litters: 'Litters', wool: 'Wool' }
-const addLabels = { rabbits: 'Add rabbit', litters: 'Add litter', wool: 'Add shearing' }
+export const sections = {
+  rabbits: 'Rabbits',
+  litters: 'Litters',
+  wool: 'Wool',
+  breeders: 'Breeders',
+}
+const addLabels = {
+  rabbits: 'Add rabbit',
+  litters: 'Add litter',
+  wool: 'Add shearing',
+  breeders: 'Add breeder',
+}
 export const initialList = { query: '', filter: 'All', limit: 60 }
 type Props = {
   herd: Herd
@@ -25,6 +35,21 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
   const { woolUnit } = weightUnits(imperial)
   const { query, limit } = list
   const rows = useMemo(() => {
+    if (kind === 'breeders') {
+      return herd.breeders
+        .map(({ id, name, address }) => ({
+          id,
+          title: name,
+          subtitle: address,
+          detail: '',
+          cells: [name, address],
+          search: [name, address].join(' ').toLowerCase(),
+          flagged: false,
+          archive: false,
+        }))
+        .sort((a, b) => a.title.localeCompare(b.title, 'en'))
+    }
+    const breeders = new Map(herd.breeders.map((b) => [b.id, b.name]))
     const names = new Map(herd.rabbits.map((r) => [r.id, label(r)]))
     const name = (id: string) => names.get(id) || (id ? 'Unlinked rabbit' : '')
     const flagged = new Set(issues.filter((i) => i.kind === kind).map((i) => i.id))
@@ -45,7 +70,9 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
         const search = [
           ...cells,
           r.notes,
-          ...('sex' in r ? [r.callName, r.color, r.breeder, r.registration] : ['#' + r.id]),
+          ...('sex' in r
+            ? [r.callName, r.color, r.breederId && breeders.get(r.breederId), r.registration]
+            : ['#' + r.id]),
         ]
           .join(' ')
           .toLowerCase()
@@ -88,6 +115,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
         (filter === 'Review' ? r.flagged : filter === 'Active' ? !r.archive : r.archive)),
   )
   const cols = {
+    breeders: ['Name', 'Address'],
     rabbits: ['Name', 'Tattoo', 'Sex', 'Breed', 'Born'],
     litters: ['Dam', 'Sire', 'Born', 'Weaned', 'Born or bred'],
     wool: [
@@ -98,13 +126,16 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
       'Sheared',
     ],
   }[kind]
-  const widths = [
-    'min-w-0 flex-1',
-    'w-26 sm:w-32',
-    'hidden w-24 sm:block',
-    'hidden w-46 md:block',
-    'hidden w-28 lg:block',
-  ]
+  const widths =
+    kind === 'breeders'
+      ? ['w-1/3', 'min-w-0 flex-1']
+      : [
+          'min-w-0 flex-1',
+          'w-26 sm:w-32',
+          'hidden w-24 sm:block',
+          'hidden w-46 md:block',
+          'hidden w-28 lg:block',
+        ]
   return (
     <>
       <div className="mb-4 flex items-center justify-between sm:mb-7">
@@ -223,10 +254,37 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
   )
 }
 
+export function RabbitBackLink({ className }: { className: string }) {
+  const { user, herd } = useRegister()
+  const hydrated = useHydrated()
+  const from = useLocation({ select: (location) => location.state.fromBreeder })
+  const breeder = hydrated && from && herd.breeders.find((b) => b.id === from.id)
+  if (breeder) {
+    return (
+      <Link
+        className={className + ' min-w-0'}
+        {...breederTarget(user.id, breeder.id)}
+        search={from.search}
+        aria-label={'Back to breeder ' + breeder.name}
+      >
+        <ArrowLeft size={16} className="shrink-0" />
+        <span className="truncate">{breeder.name}</span>
+      </Link>
+    )
+  }
+  return (
+    <Link className={className} to="/rabbits" search>
+      <ArrowLeft size={16} /> Rabbits
+    </Link>
+  )
+}
+
 export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: Issue[] }) {
   const { user, imperial } = useRegister()
   const { bodyUnit, woolUnit } = weightUnits(imperial)
   const r = herd.rabbits.find((r) => r.id === id)!
+  const breeder = herd.breeders.find((b) => b.id === r.breederId)
+  const address = breeder?.address ?? r.address
   const kin = herd.rabbits.filter((a) => a.sireId === id || a.damId === id)
   const wool = herd.wool.filter((w) => w.rabbitId === id)
   const litters = herd.litters.filter((l) => l.damId === id || l.sireId === id)
@@ -246,9 +304,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
   }
   return (
     <div className="mx-auto max-w-2xl wrap-anywhere">
-      <Link className="soft mb-7 -ml-3 max-sm:hidden" to="/rabbits" search>
-        <ArrowLeft size={16} /> Rabbits
-      </Link>
+      <RabbitBackLink className="soft mb-7 -ml-3 max-w-full max-sm:hidden" />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{label(r)}</h1>
@@ -262,6 +318,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
           <Link
             className="btn h-11 min-w-28 max-sm:flex-1"
             {...rabbitTarget(user.id, id, 'edit')}
+            state
             search
           >
             Edit
@@ -282,7 +339,12 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
           Color: r.color || '—',
           Sire: relative(r.sireId, r.sireName),
           Dam: relative(r.damId, r.damName),
-          Breeder: r.breeder,
+          Breeder: breeder && (
+            <Link className="link max-sm:text-base" {...breederTarget(user.id, breeder.id)}>
+              {breeder.name}
+            </Link>
+          ),
+          'Breeder address': address && <span className="whitespace-pre-line">{address}</span>,
           Weight: r.weight && `${displayWeight(r.weight, bodyUnit)} ${bodyUnit}`,
           Registration: r.registration,
           Owner: r.owner,

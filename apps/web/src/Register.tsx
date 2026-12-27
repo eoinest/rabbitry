@@ -47,13 +47,17 @@ export function Register({
   })
   const herd = snapshot.data
   const empty =
-    !herd.rabbits.length && !herd.litters.length && !herd.wool.length && !herd.originalXml
+    !herd.breeders.length &&
+    !herd.rabbits.length &&
+    !herd.litters.length &&
+    !herd.wool.length &&
+    !herd.originalXml
   const issues = useMemo(() => review(herd), [herd])
   async function commit(data: Herd, { replace } = { replace: false }) {
     setBusy(true)
     try {
       const result = await persist({
-        data: { email: user.email, version: snapshot.version, data, replace },
+        data: { userId: user.id, email: user.email, version: snapshot.version, data, replace },
       })
       if (result.status === 401) await router.invalidate({ sync: true })
       if (result.error) throw new Error(result.error)
