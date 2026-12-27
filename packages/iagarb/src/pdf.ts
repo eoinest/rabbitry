@@ -11,7 +11,8 @@ const ANCESTOR_BASELINES = [
   471.0, 454.7, 438.1, 421.8, 405.4, 389.0, 372.3, 356.0, 339.5, 323.0, 306.9, 290.4, 273.9, 257.6,
 ]
 const COL = {
-  name: { x: 157, w: 236 },
+  name: { x: 158, w: 148 },
+  color: { x: 314, w: 85 },
   tattoo: { cx: 453, w: 112 },
   breeder: { cx: 558.5, w: 104 },
   gwAw: { cx: 668, w: 100 },
@@ -46,6 +47,44 @@ function center(ctx: Ctx, text: string, cx: number, y: number, maxWidth: number)
   const size = fit(ctx.font, t, maxWidth)
   const w = ctx.font.widthOfTextAtSize(t, size)
   ctx.page.drawText(t, { x: cx - w / 2, y, font: ctx.font, size, color: rgb(0, 0, 0.35) })
+}
+
+// Split the template's Name cell without moving the printed Tattoo # column.
+function drawAncestorColumns(page: PDFPage, font: PDFFont) {
+  page.drawRectangle({ x: 258, y: 485, width: 40, height: 14, color: rgb(1, 1, 1) })
+  const size = 13.3
+  for (const [label, column] of [
+    ['Name', COL.name],
+    ['Color', COL.color],
+  ] as const) {
+    page.drawText(label, {
+      x: column.x + (column.w - font.widthOfTextAtSize(label, size)) / 2,
+      y: 487.35,
+      font,
+      size,
+    })
+  }
+  // Leave the gray generation separators visible.
+  for (const [top, bottom] of [
+    [515.84, 451.52],
+    [448.64, 385.76],
+    [382.88, 252.8],
+  ] as const) {
+    page.drawLine({ start: { x: 310, y: top }, end: { x: 310, y: bottom }, thickness: 2.88 })
+  }
+}
+
+function ancestorCell(ctx: Ctx, value: string, column: { x: number; w: number }, y: number) {
+  let text = value.trim().replace(/\s+/g, ' ')
+  if (ctx.font.widthOfTextAtSize(text, 5) > column.w) {
+    let prefix = ''
+    for (const char of text) {
+      if (ctx.font.widthOfTextAtSize(prefix + char + '…', 5) > column.w) break
+      prefix += char
+    }
+    text = prefix + '…'
+  }
+  left(ctx, text, column.x, y, column.w)
 }
 
 function wrap(font: PDFFont, text: string, size: number, width: number): string[] {
@@ -87,10 +126,12 @@ export async function renderPedigreePdf(
   left(ctx, r.address, 372, RABBIT_ROW_2, 384)
   left(ctx, r.signature, 824, RABBIT_ROW_2, 180)
 
+  drawAncestorColumns(page, await doc.embedFont(StandardFonts.TimesRomanBold))
   pedigree.ancestors.forEach((a, i) => {
     const y = ANCESTOR_BASELINES[i]
     if (y === undefined) return
-    left(ctx, a.name, COL.name.x, y, COL.name.w)
+    ancestorCell(ctx, a.name, COL.name, y)
+    ancestorCell(ctx, a.color, COL.color, y)
     center(ctx, a.tattoo, COL.tattoo.cx, y, COL.tattoo.w)
     center(ctx, a.breeder, COL.breeder.cx, y, COL.breeder.w)
     center(ctx, a.gwAw, COL.gwAw.cx, y, COL.gwAw.w)
