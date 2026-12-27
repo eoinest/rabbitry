@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, LogOut, Upload } from 'lucide-react'
+import { ArrowLeft, Download, LogOut, Settings, Upload } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link, useHydrated } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
@@ -129,6 +129,15 @@ export function AccountMenu({ allowImport }: { allowImport: boolean }) {
             </div>
           </div>
           <div className="border-t border-neutral-100 pt-2">
+            <Link
+              to="/settings"
+              className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
+              disabled={busy || saving}
+              onClick={closeMenu}
+            >
+              <Settings size={17} />
+              Settings
+            </Link>
             <Link
               to="/export"
               reloadDocument

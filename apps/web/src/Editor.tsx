@@ -1,5 +1,7 @@
 import { useHydrated, useLocation } from '@tanstack/react-router'
 import { POINT_KEYS } from '@pedigree/iagarb'
+import { useRegister } from './Register'
+import { weightUnits, displayWeight, toGrams, type WeightUnit } from './weights'
 import { pointLabels } from './Judging'
 import { useMediaQuery } from './useMediaQuery'
 import { DeleteRabbit } from './DeleteRabbit'
@@ -208,6 +210,8 @@ export function validate(row: Row, before: Row, herd: Herd, creating: boolean) {
 
 export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warnings }: Props) {
   const hydrated = useHydrated()
+  const { imperial } = useRegister()
+  const { bodyUnit, woolUnit } = weightUnits(imperial)
   const openJudging = useLocation({ select: (location) => location.hash === 'judging' })
   const mobile = useMediaQuery('(width < 40rem)')
   const [before] = useState<Row>(() => herd[kind].find((r) => r.id === id) ?? blank(herd, kind))
@@ -233,6 +237,26 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
     setRow({ ...row, ...values } as Row)
     setError('')
   }
+  // Leave the draft in grams. An untouched rounded display must never change the stored value.
+  const weightField = <T extends Animal | Wool>(
+    entry: T,
+    key: keyof T & ('weight' | 'prime' | 'grade2' | 'combings' | 'bodyWeight'),
+    label: string,
+    unit: WeightUnit,
+  ) => (
+    <Field label={`${label} (${unit})`}>
+      <input
+        key={unit}
+        className={input}
+        type="number"
+        min={0}
+        step="any"
+        inputMode="decimal"
+        defaultValue={displayWeight(String(entry[key]), unit)}
+        onChange={(event) => patch({ [key]: toGrams(event.target.value, unit) })}
+      />
+    </Field>
+  )
   const field = <T extends Row>(
     entry: T,
     key: keyof T & string,
@@ -245,11 +269,8 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
         className={input}
         type={type === 'date' && entry[key] && !isoDate(String(entry[key])) ? 'text' : type}
         value={String(entry[key])}
-        inputMode={
-          type === 'number' ? (key.startsWith('number') ? 'numeric' : 'decimal') : undefined
-        }
+        inputMode={type === 'number' ? 'numeric' : undefined}
         min={type === 'number' ? 0 : undefined}
-        step={type === 'number' && !key.startsWith('number') ? 'any' : undefined}
         onChange={(e) => patch({ [key]: e.target.value })}
       />
     </Field>
@@ -348,7 +369,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
               }
             />
             {field(row, 'breeder', 'Breeder', 'text', true)}
-            {field(row, 'weight', 'Weight (g)', 'number')}
+            {weightField(row, 'weight', 'Weight', bodyUnit)}
             {field(row, 'registration', 'Registration')}
             <details className="col-span-full">
               <summary className="cursor-pointer text-sm max-sm:py-3 text-neutral-600 hover:text-black">
@@ -464,10 +485,10 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
               onChange={(rabbitId) => patch({ rabbitId })}
             />
             {field(row, 'date', 'Shearing date', 'date', true)}
-            {field(row, 'prime', 'Prime (g)', 'number')}
-            {field(row, 'grade2', 'Grade 2 (g)', 'number')}
-            {field(row, 'combings', 'Combings (g)', 'number')}
-            {field(row, 'bodyWeight', 'Body weight (g)', 'number')}
+            {weightField(row, 'prime', 'Prime', woolUnit)}
+            {weightField(row, 'grade2', 'Grade 2', woolUnit)}
+            {weightField(row, 'combings', 'Combings', woolUnit)}
+            {weightField(row, 'bodyWeight', 'Body weight', bodyUnit)}
           </>
         )}
         <div className="col-span-full">

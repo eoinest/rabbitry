@@ -25,3 +25,9 @@ model Session {
 
   @@index([expiresAt])
 }
+
+// Preferences can exist before the first herd save and never change its version.
+model AccountSettings {
+  ownerId  String  @id
+  imperial Boolean @default(false)
+}

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { createPaths, rabbitTarget, recordTarget } from './paths'
 import { useRegister } from './Register'
+import { weightUnits, displayWeight } from './weights'
 import { RabbitExport } from './RabbitExport'
 import { Judging } from './Judging'
 import { useMemo } from 'react'
@@ -20,7 +21,8 @@ type Props = {
 }
 
 export function Records({ herd, kind, issues, list, setList }: Props) {
-  const { user } = useRegister()
+  const { user, imperial } = useRegister()
+  const { woolUnit } = weightUnits(imperial)
   const { query, limit } = list
   const rows = useMemo(() => {
     const names = new Map(herd.rabbits.map((r) => [r.id, label(r)]))
@@ -33,7 +35,13 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
             ? [label(r), r.tattoo, formatGender(r.sex), r.breed, r.dob]
             : 'born' in r
               ? [name(r.damId), name(r.sireId), r.numberBorn, r.numberWeaned, r.born || r.bred]
-              : [name(r.rabbitId), r.prime, r.grade2, r.combings, r.date]
+              : [
+                  name(r.rabbitId),
+                  displayWeight(r.prime, woolUnit),
+                  displayWeight(r.grade2, woolUnit),
+                  displayWeight(r.combings, woolUnit),
+                  r.date,
+                ]
         const search = [
           ...cells,
           r.notes,
@@ -49,7 +57,10 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
                   r.numberBorn && r.numberBorn + ' born',
                   r.numberWeaned && r.numberWeaned + ' weaned',
                 ]
-              : [r.prime && r.prime + ' g prime', r.grade2 && r.grade2 + ' g grade 2']
+              : [
+                  cells[1] && `${cells[1]} ${woolUnit} prime`,
+                  cells[2] && `${cells[2]} ${woolUnit} grade 2`,
+                ]
         return {
           id: r.id,
           title: 'born' in r ? [cells[0], cells[1]].filter(Boolean).join(' × ') : cells[0],
@@ -66,7 +77,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
           ? a.cells[0].localeCompare(b.cells[0], 'en')
           : b.cells[4].localeCompare(a.cells[4], 'en'),
       )
-  }, [kind, herd, issues])
+  }, [kind, herd, issues, woolUnit])
   const filters = kind === 'rabbits' ? ['All', 'Active', 'Archived'] : ['All']
   if (list.filter === 'Review' || rows.some((r) => r.flagged)) filters.push('Review')
   const filter = filters.includes(list.filter) ? list.filter : 'All'
@@ -79,7 +90,13 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
   const cols = {
     rabbits: ['Name', 'Tattoo', 'Sex', 'Breed', 'Born'],
     litters: ['Dam', 'Sire', 'Born', 'Weaned', 'Born or bred'],
-    wool: ['Rabbit', 'Prime (g)', 'Grade 2 (g)', 'Combings (g)', 'Sheared'],
+    wool: [
+      'Rabbit',
+      `Prime (${woolUnit})`,
+      `Grade 2 (${woolUnit})`,
+      `Combings (${woolUnit})`,
+      'Sheared',
+    ],
   }[kind]
   const widths = [
     'min-w-0 flex-1',
@@ -207,7 +224,8 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
 }
 
 export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: Issue[] }) {
-  const { user } = useRegister()
+  const { user, imperial } = useRegister()
+  const { bodyUnit, woolUnit } = weightUnits(imperial)
   const r = herd.rabbits.find((r) => r.id === id)!
   const kin = herd.rabbits.filter((a) => a.sireId === id || a.damId === id)
   const wool = herd.wool.filter((w) => w.rabbitId === id)
@@ -265,7 +283,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
           Sire: relative(r.sireId, r.sireName),
           Dam: relative(r.damId, r.damName),
           Breeder: r.breeder,
-          Weight: r.weight && r.weight + ' g',
+          Weight: r.weight && `${displayWeight(r.weight, bodyUnit)} ${bodyUnit}`,
           Registration: r.registration,
           Owner: r.owner,
           Sold: formatDate(r.sold),
@@ -315,8 +333,8 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
           <h2 className="caption">Wool</h2>
           {wool.map((w) => (
             <p key={w.id} className="mt-2 text-sm">
-              {formatDate(w.date) || '#' + w.id} · {w.prime || '—'} g prime · {w.grade2 || '—'} g
-              grade 2
+              {formatDate(w.date) || '#' + w.id} · {displayWeight(w.prime, woolUnit) || '—'}{' '}
+              {woolUnit} prime · {displayWeight(w.grade2, woolUnit) || '—'} {woolUnit} grade 2
             </p>
           ))}
         </section>

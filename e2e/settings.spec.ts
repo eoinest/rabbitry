@@ -1,0 +1,128 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test, type Page } from '@playwright/test'
+import { importTestHerd } from './importTestHerd'
+import { signIn, waitForAccount } from './signIn'
+
+async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+}
+
+test('units are private, available before the first record and cached across navigation', async ({
+  page,
+  browser,
+}) => {
+  const account = randomUUID()
+  await page.setExtraHTTPHeaders({ 'x-test-account': account })
+  await signIn(page)
+  const requests: string[] = []
+  page.on('request', (req) => {
+    if (req.isNavigationRequest() || req.url().includes('/_serverFn/')) requests.push(req.method())
+  })
+  await openSettings(page)
+  const metric = page.getByRole('radio', { name: /Metric/ })
+  const imperial = page.getByRole('radio', { name: /Imperial/ })
+  await expect(metric).toBeChecked()
+  const saving = page.waitForRequest((req) => req.method() === 'POST')
+  await imperial.check()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  const mutation = await saving
+  await page.getByRole('link', { name: 'Rabbitry home' }).click()
+  await page.getByRole('link', { name: 'Add rabbit' }).click()
+  await expect(page.getByLabel('Weight (lb)')).toBeVisible()
+  expect(requests).toEqual(['POST'])
+  await page.getByLabel('Name', { exact: true }).fill('Hazel')
+  await page.getByLabel('Weight (lb)').fill('5.5')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('5.5 lb')).toBeVisible()
+  const response = await page.reload()
+  expect(await response?.text()).toContain('5.5 lb')
+  await waitForAccount(page)
+  const herd = await (await page.request.get('/api/herd')).json()
+  expect(herd.data.rabbits[0].weight).toBe('2494.758035')
+  expect(herd.version).toBe(1)
+
+  const second = await browser.newPage()
+  try {
+    const settings = new URL('/settings', page.url()).href
+    const anonymous = await second.request.get(settings)
+    expect(await anonymous.text()).not.toContain('Measurement units')
+    const rejected = await second.request.post(mutation.url(), {
+      headers: {
+        origin: new URL(settings).origin,
+        'content-type': mutation.headers()['content-type'],
+        'x-tsr-serverfn': 'true',
+      },
+      data: mutation.postDataBuffer()!,
+    })
+    expect(await rejected.text()).toContain('Your session expired')
+    await second.goto(new URL('/api/login', settings).href)
+    await waitForAccount(second)
+    await openSettings(second)
+    await expect(second.getByRole('radio', { name: /Metric/ })).toBeChecked()
+    await second.setExtraHTTPHeaders({ 'x-test-account': account })
+    await second.goto(new URL('/api/login?returnTo=/settings', settings).href)
+    await waitForAccount(second)
+    await expect(second.getByRole('radio', { name: /Imperial/ })).toBeChecked()
+  } finally {
+    await second.close()
+  }
+})
+
+test('wool weights convert in the list, detail and editor without rounding untouched fields', async ({
+  page,
+}) => {
+  await signIn(page)
+  await importTestHerd(page)
+  const read = async () => (await page.request.get('/api/herd')).json()
+  const original = await read()
+  await openSettings(page)
+  await page.getByRole('radio', { name: /Imperial/ }).check()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  expect(await read()).toEqual(original)
+  await page.getByRole('navigation').getByText('Rabbits').click()
+  await page.getByRole('link', { name: /Maple/ }).click()
+  await expect(page.getByText(/8.64 oz prime · 1.13 oz grade 2/)).toBeVisible()
+  await page.getByRole('navigation').getByText('Wool').click()
+  await expect(page.getByText('Prime (oz)')).toBeVisible()
+  await page.getByLabel('Search records').fill('8.64')
+  await page.getByRole('link', { name: /Maple/ }).click()
+  await expect(page.getByLabel('Prime (oz)')).toHaveValue('8.64')
+  await expect(page.getByLabel('Grade 2 (oz)')).toHaveValue('1.13')
+  await expect(page.getByLabel('Combings (oz)')).toHaveValue('0.49')
+  await expect(page.getByLabel('Body weight (lb)')).toHaveValue('9.15')
+  await page.getByLabel('Notes').fill('Spring')
+  await page.getByLabel('Combings (oz)').fill('2')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: /Wool/ })).toBeVisible()
+  expect((await read()).data.wool[0]).toEqual({
+    ...original.data.wool[0],
+    notes: 'Spring',
+    combings: '56.69904625',
+  })
+  await openSettings(page)
+  await page.getByRole('radio', { name: /Metric/ }).check()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  await page.goto('/wool')
+  await expect(page.getByText('Prime (g)')).toBeVisible()
+  await expect(page.getByText('245', { exact: true })).toBeVisible()
+})
+
+test.describe('touch settings', () => {
+  test.use({ viewport: { width: 360, height: 780 }, hasTouch: true })
+
+  test('a failed save restores the selection and can be retried', async ({ page }) => {
+    await signIn(page)
+    await page.getByRole('button', { name: 'Account' }).tap()
+    await page.getByRole('link', { name: 'Settings' }).tap()
+    await page.route('**/_serverFn/**', (route) => route.abort(), { times: 1 })
+    await page.getByText('Imperial', { exact: true }).tap()
+    await expect(page.getByRole('alert')).toContainText('Could not save')
+    await expect(page.getByRole('radio', { name: /Metric/ })).toBeChecked()
+    await page.getByText('Imperial', { exact: true }).tap()
+    await expect(page.getByRole('status')).toHaveText('Saved')
+    await page.reload()
+    await expect(page.getByRole('radio', { name: /Imperial/ })).toBeChecked()
+  })
+})

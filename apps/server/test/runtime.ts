@@ -61,9 +61,17 @@ export function runtime(request: Request) {
       async read(owner) {
         return herds.get(owner) ?? null
       },
+      async setImperial(owner, imperial) {
+        const current = herds.get(owner) ?? { version: 0, data: null }
+        herds.set(owner, { ...current, imperial })
+      },
       async save(owner, version, data) {
         if ((herds.get(owner)?.version ?? 0) !== version) return false
-        herds.set(owner, { version: version + 1, data: JSON.parse(JSON.stringify(data)) })
+        herds.set(owner, {
+          imperial: herds.get(owner)?.imperial ?? false,
+          version: version + 1,
+          data: JSON.parse(JSON.stringify(data)),
+        })
         return true
       },
     },

@@ -72,11 +72,12 @@ export function createApp({ origin, login, store }: Config) {
     const token = get(req, 'session')
     return login && token ? store.session(digest(token)) : null
   }
+  const accountId = (user: Identity) => digest('rabbitry:user:' + user.ownerId).slice(0, 32)
   const session = (user: Identity | null) => ({
     configured: !!login,
     user: user && {
       // A stable URL identifier, never a credential or a database lookup supplied by the client.
-      id: digest('rabbitry:user:' + user.ownerId).slice(0, 32),
+      id: accountId(user),
       name: user.name,
       email: user.email,
       picture: user.picture,
@@ -117,8 +118,18 @@ export function createApp({ origin, login, store }: Config) {
     if (!isHerd(data)) throw new Error('Invalid saved herd')
     return {
       session: session(user),
-      snapshot: { version: herd?.version ?? 0, data },
+      snapshot: { version: herd?.version ?? 0, data, imperial: herd?.imperial ?? false },
     }
+  }
+
+  async function saveUnits(req: Request, input: { userId: string; imperial: boolean }) {
+    if (req.headers.get('origin') !== origin) return { status: 403, error: 'Unexpected origin.' }
+    const user = await identity(req)
+    if (!user) return { status: 401, error: 'Your session expired. Sign in again.' }
+    if (input.userId !== accountId(user))
+      return { status: 409, error: 'Your account changed. Reload before saving again.' }
+    await store.setImperial(user.ownerId, input.imperial)
+    return { status: 200, imperial: input.imperial }
   }
 
   async function save(req: Request, payload: unknown) {
@@ -297,5 +308,5 @@ export function createApp({ origin, login, store }: Config) {
       )
     }
   }
-  return { api, initial, save, logout }
+  return { api, initial, save, saveUnits, logout }
 }

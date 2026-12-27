@@ -1,11 +1,18 @@
-import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from '@tanstack/react-router'
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useLocation,
+} from '@tanstack/react-router'
+import type { QueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { loadHerd } from '../herd.functions'
 import { loginHref } from '../paths'
-import { Register } from '../Register'
+import { Register, unitsKey } from '../Register'
 import stylesheet from '../styles.css?url'
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   validateSearch: (search): { q?: string; filter?: string; limit?: number } => {
     const limit = Number(search.limit)
     return {
@@ -23,7 +30,12 @@ export const Route = createRootRoute({
       limit: Number.isSafeInteger(limit) && limit > 60 ? limit : undefined,
     }
   },
-  loader: () => loadHerd(),
+  loader: async ({ context }) => {
+    const result = await loadHerd()
+    if (result.session.user && result.snapshot)
+      context.queryClient.setQueryData(unitsKey(result.session.user.id), result.snapshot.imperial)
+    return result
+  },
   staleTime: Infinity,
   headers: () => ({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' }),
   head: () => ({

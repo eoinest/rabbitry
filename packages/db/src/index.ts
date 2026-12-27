@@ -32,9 +32,22 @@ export const store = {
   },
 
   async read(ownerId: string) {
-    return client.herd.findUnique({
+    // Either row can exist first. Load both with the existing account read.
+    const rows = await client.$queryRaw<
+      { version: number; data: Prisma.JsonValue; imperial: boolean }[]
+    >`
+      SELECT COALESCE("version", 0) AS version, "data", COALESCE("imperial", false) AS imperial
+      FROM "Herd" FULL JOIN "AccountSettings" USING ("ownerId")
+      WHERE "ownerId" = ${ownerId}
+    `
+    return rows.at(0) ?? null
+  },
+
+  async setImperial(ownerId: string, imperial: boolean) {
+    await client.accountSettings.upsert({
       where: { ownerId },
-      select: { version: true, data: true },
+      create: { ownerId, imperial },
+      update: { imperial },
     })
   },
 

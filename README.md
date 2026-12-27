@@ -10,6 +10,7 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 - In a rabbit’s **Sire** and **Dam** fields, search by name or tattoo and choose a suggestion to link a rabbit. You can also type any text and leave the field without choosing. It stays plain text on the record and pedigree.
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
 - Record litters, weaning counts, shearing dates and wool weights.
+- Select your profile photo → **Settings** to choose **Metric** (grams) or **Imperial** (pounds for body weight and ounces for wool). Rabbitry saves the choice to your account. Records and exports stay in grams.
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
 - Select your profile photo → **Import database** or choose **Import file** on the empty register. Choose a file and review the counts before importing. Use **Back up first** to save a copy of your current herd before replacing it.
 

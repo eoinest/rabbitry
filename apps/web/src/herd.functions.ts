@@ -27,6 +27,18 @@ export const saveHerd = createServerFn({ method: 'POST' })
     return runtime(request).save(request, data)
   })
 
+export const saveUnits = createServerFn({ method: 'POST' })
+  .validator((input: { userId: string; imperial: boolean }) => {
+    if (typeof input?.userId !== 'string' || typeof input.imperial !== 'boolean')
+      throw new Error('Invalid unit preference.')
+    return input
+  })
+  .handler(({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store')
+    const request = getRequest()
+    return runtime(request).saveUnits(request, data)
+  })
+
 export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
   const request = getRequest()
   appendResponseHeader('Set-Cookie', await runtime(request).logout(request))

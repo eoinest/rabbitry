@@ -3,12 +3,14 @@ import { review, type Issue } from '@rabbitry/core/review'
 import type { Herd } from '@rabbitry/core/model'
 import { useServerFn } from '@tanstack/react-start'
 import { useRouter } from '@tanstack/react-router'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { saveHerd } from './herd.functions'
 
 type User = { id: string; name: string; email: string; picture: string | null }
 
 type RegisterState = {
   user: User
+  imperial: boolean
   herd: Herd
   issues: Issue[]
   empty: boolean
@@ -17,6 +19,7 @@ type RegisterState = {
 }
 
 const Context = createContext<RegisterState | null>(null)
+export const unitsKey = (userId: string) => ['imperial', userId] as const
 
 export function useRegister() {
   const value = use(Context)
@@ -30,12 +33,18 @@ export function Register({
   children,
 }: {
   user: User
-  snapshot: { version: number; data: Herd }
+  snapshot: { version: number; data: Herd; imperial: boolean }
   children: ReactNode
 }) {
   const router = useRouter()
   const persist = useServerFn(saveHerd)
   const [busy, setBusy] = useState(false)
+  // Hydrate from the root loader. Only that loader and confirmed writes refresh this value.
+  const { data: imperial = snapshot.imperial } = useQuery({
+    queryKey: unitsKey(user.id),
+    queryFn: skipToken,
+    initialData: snapshot.imperial,
+  })
   const herd = snapshot.data
   const empty =
     !herd.rabbits.length && !herd.litters.length && !herd.wool.length && !herd.originalXml
@@ -54,5 +63,5 @@ export function Register({
       setBusy(false)
     }
   }
-  return <Context value={{ user, herd, empty, issues, busy, commit }}>{children}</Context>
+  return <Context value={{ user, imperial, herd, empty, issues, busy, commit }}>{children}</Context>
 }

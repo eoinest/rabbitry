@@ -34,7 +34,7 @@ const login = {
 function start(configured = true, seed?: Herd) {
   const sessions = new Map<string, Identity>()
   let saved: Awaited<ReturnType<typeof store.read>> = seed
-    ? { data: JSON.parse(JSON.stringify(seed)), version: 1 }
+    ? { data: JSON.parse(JSON.stringify(seed)), version: 1, imperial: false }
     : null
   const mock: typeof store = {
     async signIn(key, identity) {
@@ -55,10 +55,18 @@ function start(configured = true, seed?: Herd) {
       assert.equal(ownerId, user.ownerId)
       return saved
     },
+    async setImperial(ownerId, imperial) {
+      assert.equal(ownerId, user.ownerId)
+      saved = { ...(saved ?? { version: 0, data: null }), imperial }
+    },
     async save(ownerId, current, next) {
       assert.equal(ownerId, user.ownerId)
       if (current !== (saved?.version ?? 0)) return false
-      saved = { version: current + 1, data: JSON.parse(JSON.stringify(next)) }
+      saved = {
+        imperial: saved?.imperial ?? false,
+        version: current + 1,
+        data: JSON.parse(JSON.stringify(next)),
+      }
       return true
     },
   }
@@ -68,6 +76,7 @@ function start(configured = true, seed?: Herd) {
       app.api(new Request(origin + '/api/' + path, init)),
     initial: (cookie = '', headers = {}) =>
       app.initial(new Request(origin, { headers: { cookie, ...headers } })),
+    saveUnits: app.saveUnits,
     sessions,
   }
 }
@@ -178,7 +187,7 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
       configured: true,
       user: { id, name: user.name, email: user.email, picture: user.picture },
     },
-    snapshot: { version: 1, data },
+    snapshot: { version: 1, data, imperial: false },
   })
   assert.equal((await api('logout', { method: 'POST', headers })).status, 204)
   assert.equal((await api('account-photo', { headers })).status, 401)
@@ -267,4 +276,21 @@ test('only the server assigns rabbit IDs, including on direct writes and backup 
   assert.equal(restored[2].sireId, restored[1].id)
   assert.equal(restored[2].damId, restored[0].id)
   assert.equal((await put(3, { ...data, rabbits: [draft, draft] })).status, 400)
+})
+
+test('unit changes require the original signed-in account and leave herd versions alone', async () => {
+  const { initial, sessions, saveUnits } = start(true, data)
+  const cookie = '__Host-rabbitry-session=test'
+  const update = (userId: string, source = origin) =>
+    saveUnits(new Request(origin, { method: 'POST', headers: { cookie, origin: source } }), {
+      userId,
+      imperial: true,
+    })
+  assert.equal((await update(id)).status, 401)
+  sessions.set(createHash('sha256').update('test').digest('hex'), user)
+  assert.equal((await update(id, 'https://other.example')).status, 403)
+  assert.equal((await update('wrong-account')).status, 409)
+  assert.equal((await initial(cookie)).snapshot?.imperial, false)
+  assert.deepEqual(await update(id), { status: 200, imperial: true })
+  assert.deepEqual((await initial(cookie)).snapshot, { version: 1, data, imperial: true })
 })
