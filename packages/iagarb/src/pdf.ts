@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
-import { POINT_KEYS, type Pedigree } from './types'
+import { ANCESTOR_SLOTS, POINT_KEYS, type Pedigree } from './types'
 
 /**
  * Coordinates (PDF points, origin bottom-left) for the IAGARB 2016 blank pedigree,
@@ -111,13 +111,13 @@ export async function renderPedigreePdf(
   const doc = await PDFDocument.load(template)
   const page = doc.getPage(0)
   const font = await doc.embedFont(StandardFonts.Helvetica)
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold)
   const ctx: Ctx = { page, font }
+  const boldCtx: Ctx = { page, font: await doc.embedFont(StandardFonts.HelveticaBold) }
   const r = pedigree.rabbit
 
   center(ctx, pedigree.secretary, 813.5, 642 + 15, 190)
 
-  left({ page, font: bold }, r.name, 119, RABBIT_ROW_1, 218)
+  left(boldCtx, r.name, 119, RABBIT_ROW_1, 218)
   left(ctx, r.color, 386, RABBIT_ROW_1, 146)
   left(ctx, r.tattoo, 594, RABBIT_ROW_1, 116)
   left(ctx, r.gender, 765, RABBIT_ROW_1, 47)
@@ -130,12 +130,13 @@ export async function renderPedigreePdf(
   pedigree.ancestors.forEach((a, i) => {
     const y = ANCESTOR_BASELINES[i]
     if (y === undefined) return
-    ancestorCell(ctx, a.name, COL.name, y)
-    ancestorCell(ctx, a.color, COL.color, y)
-    center(ctx, a.tattoo, COL.tattoo.cx, y, COL.tattoo.w)
-    center(ctx, a.breeder, COL.breeder.cx, y, COL.breeder.w)
-    center(ctx, a.gwAw, COL.gwAw.cx, y, COL.gwAw.w)
-    POINT_KEYS.forEach((k, j) => center(ctx, a.points[k], POINT_CX[j]!, y, POINT_W))
+    const row = ANCESTOR_SLOTS[i]!.key.startsWith('S') ? boldCtx : ctx
+    ancestorCell(row, a.name, COL.name, y)
+    ancestorCell(row, a.color, COL.color, y)
+    center(row, a.tattoo, COL.tattoo.cx, y, COL.tattoo.w)
+    center(row, a.breeder, COL.breeder.cx, y, COL.breeder.w)
+    center(row, a.gwAw, COL.gwAw.cx, y, COL.gwAw.w)
+    POINT_KEYS.forEach((k, j) => center(row, a.points[k], POINT_CX[j]!, y, POINT_W))
   })
 
   const j = pedigree.judging
