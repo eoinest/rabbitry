@@ -101,9 +101,11 @@ test('a stale import keeps the review and leaves the newer herd intact', async (
   await expect(page.getByRole('link', { name: /Indigo/ })).toHaveCount(0)
 })
 
-test('backing up before adding XML saves only the existing herd', async ({ page }) => {
+test('adding XML keeps every existing record without prompting for a backup', async ({ page }) => {
   await signIn(page)
   await importTestHerd(page)
+  const readHerd = async () => (await (await page.request.get('/api/herd')).json()).data
+  const before = await readHerd()
   await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('link', { name: 'Import database' }).click()
   await expect(page).toHaveURL('/import')
@@ -119,18 +121,18 @@ test('backing up before adding XML saves only the existing herd', async ({ page 
       '<ExportedData><Animals><Record><CID>1</CID><Name>Indigo</Name></Record></Animals></ExportedData>',
     ),
   })
-  const download = page.waitForEvent('download')
-  await main.getByRole('button', { name: 'Back up first' }).click()
-  const chunks = []
-  for await (const chunk of await (await download).createReadStream()) chunks.push(chunk)
-  const backup = Buffer.concat(chunks).toString()
-  expect(backup).toContain('Poppy')
-  expect(backup).not.toContain('Indigo')
+  await expect(main).toContainText('Existing records stay unchanged.')
+  await expect(main).not.toContainText(/back ?up|replace herd/i)
   await main.getByRole('button', { name: 'Add to herd' }).click()
   await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
+  const after = await readHerd()
+  expect(after.rabbits).toEqual([...before.rabbits, expect.objectContaining({ name: 'Indigo' })])
+  expect(after.breeders).toEqual(before.breeders)
+  expect(after.litters).toEqual(before.litters)
+  expect(after.wool).toEqual(before.wool)
 })
 
 test('deleting the last imported rabbit leaves backup and unrelated XML available', async ({

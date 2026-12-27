@@ -4,7 +4,6 @@ import { useRef, useState } from 'react'
 import { appendHerd, importCsv, importXml } from '@rabbitry/core/exchange'
 import { isHerd, linkBreeders, type Herd } from '@rabbitry/core/model'
 import { review } from '@rabbitry/core/review'
-import { downloadHerd } from '../download'
 import { useRegister } from '../Register'
 import { Frame } from '../Screen'
 
@@ -119,12 +118,7 @@ function ImportPage() {
                 'The XML saved to your account may include contacts and private notes.'}
             </p>
             {!empty && (
-              <p>
-                Your existing records stay in place. Importing the same file again adds copies.{' '}
-                <button className="link" disabled={busy} onClick={() => downloadHerd(herd, 'json')}>
-                  Back up first
-                </button>
-              </p>
+              <p>Existing records stay unchanged. Importing the same file again adds copies.</p>
             )}
           </section>
         )}
