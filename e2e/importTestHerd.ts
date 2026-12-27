@@ -7,4 +7,6 @@ export async function importTestHerd(page: Page) {
   await page.locator('input[type=file]').setInputFiles(fixture)
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.waitForURL('**/rabbits')
+  // The URL changes before the router has mounted the new register.
+  await page.getByRole('navigation').locator('a[data-status="active"]').waitFor()
 }

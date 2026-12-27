@@ -1,40 +1,23 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useHydrated, useLocation, useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowLeft, Plus, Rabbit, Layers, Scissors } from 'lucide-react'
+import { ArrowLeft, Plus, Rabbit, Layers, Scissors, Download } from 'lucide-react'
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { Editor } from './Editor'
 import { Records, Detail, sections, initialList } from './Records'
-import { DataMenu } from './DataMenu'
+import { ImportDialog } from './ImportDialog'
 import { useRegister } from './Register'
 import { AccountMenu } from './AccountMenu'
 import { lists, loginHref, rabbitTarget } from './paths'
 
 const icons = { rabbits: Rabbit, litters: Layers, wool: Scissors }
 
-function Transfer({ choose }: { choose: boolean }) {
-  const { herd, busy, commit } = useRegister()
-  const hydrated = useHydrated()
-  const navigate = useNavigate()
-  return (
-    <DataMenu
-      herd={herd}
-      onImport={async (data) => {
-        await commit(data)
-        await navigate({ to: '/rabbits', replace: true })
-      }}
-      choose={choose}
-      busy={busy || !hydrated}
-    />
-  )
-}
-
-function Frame({
+export function Frame({
   kind,
   editing,
   detail,
   children,
 }: {
-  kind: Kind
+  kind?: Kind
   editing?: boolean
   detail?: boolean
   children: ReactNode
@@ -76,10 +59,7 @@ function Frame({
               })}
             </nav>
           )}
-          <div className="ml-auto flex items-center gap-1">
-            {!empty && !editing && <Transfer choose={false} />}
-            <AccountMenu />
-          </div>
+          <AccountMenu allowImport={!editing} />
         </div>
       </header>
       <main className={`mx-auto max-w-5xl px-4 sm:px-6 sm:py-12 ${editing ? 'pb-6' : 'py-5'}`}>
@@ -90,7 +70,9 @@ function Frame({
 }
 
 export function ListPage({ kind }: { kind: Kind }) {
-  const { herd, empty, issues } = useRegister()
+  const { herd, empty, issues, busy } = useRegister()
+  const hydrated = useHydrated()
+  const [importing, setImporting] = useState(false)
   const navigate = useNavigate()
   const search = useSearch({ from: '__root__' })
   const list = {
@@ -106,7 +88,10 @@ export function ListPage({ kind }: { kind: Kind }) {
             <Plus size={16} />
             Add rabbit
           </Link>
-          <Transfer choose />
+          <button className="soft" disabled={busy || !hydrated} onClick={() => setImporting(true)}>
+            <Download size={17} />
+            Import file
+          </button>
         </div>
       ) : (
         <Records
@@ -129,6 +114,7 @@ export function ListPage({ kind }: { kind: Kind }) {
           issues={issues}
         />
       )}
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </Frame>
   )
 }

@@ -13,11 +13,12 @@ async function expectEmptyHerd(page: Page) {
 test('the server requires sign-in before showing the register or a record URL', async ({
   page,
 }) => {
-  for (const path of ['/', '/rabbits/new', '/rabbits/5/edit']) {
+  for (const path of ['/', '/export', '/rabbits/new', '/rabbits/5/edit']) {
     const response = await page.goto(path)
     const html = await response?.text()
     expect(html).toContain('Sign in with Google')
     expect(html).not.toContain('Add rabbit')
+    expect(html).not.toContain('Full backup')
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
       'href',
       path === '/' ? '/api/login' : '/api/login?returnTo=' + encodeURIComponent(path),
@@ -31,6 +32,15 @@ test('the server requires sign-in before showing the register or a record URL', 
 test('signing in opens an empty account', async ({ page }) => {
   await signIn(page)
   await expect(page.getByRole('link', { name: 'Free and open source' })).toHaveCount(0)
+  await expectEmptyHerd(page)
+})
+
+test('an empty account can return from export to add or import records', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('link', { name: 'Export database' }).click()
+  await expect(page.getByText(/No records to export/)).toBeVisible()
+  await page.getByRole('link', { name: 'Back to register' }).click()
   await expectEmptyHerd(page)
 })
 
@@ -131,13 +141,22 @@ test('import, review, search, and re-export Rabbit Register XML', async ({ page 
   await page.getByLabel('Search records').fill('XR4')
   await page.getByRole('link', { name: /Ruby/ }).click()
   await expect(page.getByText('Circular ancestry')).toBeVisible()
-  await page.getByRole('button', { name: 'Import or export' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('link', { name: 'Export database' }).click()
+  await expect(page).toHaveURL('/export')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText(/contacts and journal entries/)).toBeVisible()
+  const response = await page.reload()
+  expect(response?.headers()['cache-control']).toContain('no-store')
+  expect(await response?.text()).toMatch(/<h1[^>]*>Export database<\/h1>/)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: /Rabbit Register/ }).click()
   const stream = await (await download).createReadStream()
   const chunks = []
   for await (const chunk of stream) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString()).toEqual(xml)
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Ruby' })).toBeVisible()
 })
 
 test('Account edits keep the draft when another tab saves first', async ({ page }) => {

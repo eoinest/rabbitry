@@ -11,7 +11,7 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
 - Record litters, weaning counts, shearing dates and wool weights.
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
-- Choose **Import file** on the empty screen or use the arrow menu above the list. Confirm the counts before replacing a herd.
+- Select your profile photo → **Import file**. You can also choose **Import file** directly on the empty register. Confirm the counts before replacing a herd.
 
 ## Judging
 
@@ -29,7 +29,7 @@ Rabbitry keeps the selected section, record and view in the URL. Rabbit pages us
 
 ## Storage and backups
 
-Sign in with Google to use Rabbitry. Each account has its own versioned herd in PostgreSQL. Download a **Full backup · JSON** before replacing records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. Rabbitry no longer reads or writes browser herds.
+Sign in with Google to use Rabbitry. Each account has its own versioned herd in PostgreSQL. Select your profile photo → **Export database** to download your herd. Choose **Full backup · JSON** before replacing records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. Rabbitry no longer reads or writes browser herds.
 
 | Format              | Contents                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ |

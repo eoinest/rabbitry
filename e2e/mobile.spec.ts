@@ -104,6 +104,59 @@ test.describe('touch workflows', () => {
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible()
   })
 
+  test('export rabbits to CSV from the account panel', async ({ page }) => {
+    const header = page.getByRole('banner')
+    await expect(header.getByRole('button')).toHaveCount(1)
+    await header.getByRole('img', { name: 'Sample' }).tap()
+    const panel = page.getByRole('dialog', { name: 'Account' })
+    const link = panel.getByRole('link', { name: 'Export database' })
+    await expect(link).toHaveAttribute('href', '/export')
+    const document = page.waitForResponse(
+      (response) => response.request().isNavigationRequest() && response.url().endsWith('/export'),
+    )
+    await link.locator('svg.lucide-upload').tap()
+    expect((await document).status()).toBe(200)
+    await expect(page.getByRole('heading', { name: 'Export database' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Account' })).toBeHidden()
+    const csv = page.getByRole('button', { name: /Kintraks/ })
+    await expect(csv).toBeInViewport({ ratio: 1 })
+    const download = page.waitForEvent('download')
+    await csv.tap()
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(/^Rabbitry-\d{4}-\d{2}-\d{2}\.csv$/)
+    const chunks = []
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk)
+    expect(Buffer.concat(chunks).toString()).toContain('Poppy')
+  })
+
+  test('import opens from the profile photo and returns to the register on cancel', async ({
+    page,
+  }) => {
+    await page.getByRole('img', { name: 'Sample' }).tap()
+    await page.getByRole('button', { name: 'Import file' }).locator('svg.lucide-download').tap()
+    await expect(page.getByRole('dialog', { name: 'Account' })).toBeHidden()
+    const dialog = page.getByRole('dialog', { name: 'Import records' })
+    await expect(dialog.getByRole('button', { name: 'Choose file' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel' }).tap()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
+  })
+
+  test('the account menu can open export even if the client fails to start', async ({ page }) => {
+    await page.route('**/src/router.tsx*', (route) => route.abort(), { times: 1 })
+    await page.reload()
+    const account = page.getByRole('button', { name: 'Account' })
+    await account.getByRole('img', { name: 'Sample' }).tap()
+    const panel = page.getByRole('dialog', { name: 'Account' })
+    await expect(panel.getByRole('button', { name: 'Import file' })).toBeDisabled()
+    await panel.getByRole('button', { name: 'Back' }).tap()
+    await expect(panel).toBeHidden()
+    await account.tap()
+    await panel.getByRole('link', { name: 'Export database' }).tap()
+    await expect(page).toHaveURL('/export')
+    await expect(page.getByRole('button', { name: /Full backup/ })).toBeEnabled()
+  })
+
   test('return to the filtered herd and switch between dated records', async ({ page }) => {
     await page.getByRole('button', { name: 'Active' }).tap()
     const search = page.getByLabel('Search records')

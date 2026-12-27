@@ -1,21 +1,29 @@
-import { ArrowLeft, LogOut } from 'lucide-react'
+import { ArrowLeft, Download, LogOut, Upload } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { useHydrated } from '@tanstack/react-router'
+import { Link, useHydrated } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useRegister } from './Register'
+import { ImportDialog } from './ImportDialog'
 import { signOut } from './herd.functions'
 
-export function AccountMenu() {
-  const { user } = useRegister()
+export function AccountMenu({ allowImport }: { allowImport: boolean }) {
+  const { user, busy: saving } = useRegister()
   const hydrated = useHydrated()
   const logout = useServerFn(signOut)
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [fallback, setFallback] = useState<{ picture: string; src: string | null }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  function closeMenu() {
+    const menu = dialog.current
+    if (menu?.open) menu.close()
+    else menu?.hidePopover?.()
+  }
 
   const name = user.name.trim() || user.email
   const photo = fallback?.picture === user.picture ? fallback.src : user.picture
@@ -62,13 +70,16 @@ export function AccountMenu() {
     <>
       <button
         ref={trigger}
-        disabled={!hydrated}
+        popoverTarget={id}
+        popoverTargetAction="show"
         aria-label="Account"
         aria-haspopup="dialog"
         aria-controls={id}
-        aria-expanded={open}
-        className="grid size-11 place-items-center rounded-full hover:bg-neutral-100"
-        onClick={() => {
+        aria-expanded={hydrated ? open : undefined}
+        className="ml-auto grid size-11 shrink-0 place-items-center rounded-full hover:bg-neutral-100"
+        onClick={(event) => {
+          // Native popovers handle early taps. After hydration use a modal for focus management.
+          event.preventDefault()
           setError('')
           dialog.current?.showModal()
           dialog.current?.focus({ preventScroll: true })
@@ -81,11 +92,16 @@ export function AccountMenu() {
       </button>
       <dialog
         id={id}
-        ref={dialog}
+        popover="auto"
+        ref={(element) => {
+          dialog.current = element
+          if (element?.hidePopover && element.matches(':popover-open')) setOpen(true)
+        }}
         aria-label="Account"
         className="account-menu outline-none!"
+        onToggle={(event) => setOpen(event.newState === 'open')}
         onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close()
+          if (event.target === event.currentTarget) closeMenu()
         }}
         onClose={() => {
           setOpen(false)
@@ -95,9 +111,11 @@ export function AccountMenu() {
         <div className="min-h-full px-4 sm:px-2 sm:py-2">
           <div className="flex h-14 items-center gap-1 border-b border-neutral-100 sm:hidden">
             <button
+              popoverTarget={id}
+              popoverTargetAction="hide"
               aria-label="Back"
               className="-ml-3 grid size-11 place-items-center rounded-full hover:bg-neutral-100"
-              onClick={() => dialog.current?.close()}
+              onClick={closeMenu}
             >
               <ArrowLeft size={19} />
             </button>
@@ -113,9 +131,32 @@ export function AccountMenu() {
             </div>
           </div>
           <div className="border-t border-neutral-100 pt-2">
-            <button
+            <Link
+              to="/export"
+              reloadDocument
               className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
               disabled={busy}
+              onClick={closeMenu}
+            >
+              <Upload size={17} />
+              Export database
+            </Link>
+            {allowImport && (
+              <button
+                className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
+                disabled={!hydrated || busy || saving}
+                onClick={() => {
+                  closeMenu()
+                  setImporting(true)
+                }}
+              >
+                <Download size={17} />
+                Import file
+              </button>
+            )}
+            <button
+              className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
+              disabled={!hydrated || busy}
               onClick={handleSignOut}
             >
               <LogOut size={17} />
@@ -129,6 +170,7 @@ export function AccountMenu() {
           </div>
         </div>
       </dialog>
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </>
   )
 }

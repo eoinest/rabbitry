@@ -115,7 +115,7 @@ dialog.account-menu {
 .account-menu::backdrop {
   background: transparent;
 }
-html:has(.account-menu[open]) {
+html:has(.account-menu:is([open], :popover-open)) {
   overflow: hidden;
 }
 @media (width < 40rem) {
@@ -136,11 +136,11 @@ html:has(.account-menu[open]) {
         display 220ms allow-discrete,
         overlay 220ms allow-discrete;
     }
-    dialog.account-menu[open] {
+    dialog.account-menu:is([open], :popover-open) {
       translate: 0 0;
     }
     @starting-style {
-      dialog.account-menu[open] {
+      dialog.account-menu:is([open], :popover-open) {
         translate: 100% 0;
       }
     }

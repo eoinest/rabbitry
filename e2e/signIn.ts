@@ -8,5 +8,8 @@ export async function signIn(page: Page) {
 
 // The server renders the record before the client can handle interactions.
 export async function waitForAccount(page: Page) {
-  await expect(page.getByRole('button', { name: 'Account' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Account' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
 }
