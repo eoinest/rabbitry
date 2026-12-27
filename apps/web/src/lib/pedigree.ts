@@ -40,14 +40,13 @@ export function preparePedigree(herd: Herd, id: string) {
     const path = new Set([id])
     for (const [level, side] of [...key].entries()) {
       const parent = byId.get(side === 'S' ? current.sireId : current.damId)
-      if (!parent) {
-        // Keep an unlinked name as text without attaching another rabbit's data.
-        if (level + 1 === key.length) {
-          const original = source.get(current.id)!
-          pedigree.ancestors[index]!.name = side === 'S' ? original.sireName : original.damName
-        }
-        break
+      // A parent reference can carry the only name for a linked, unnamed ancestor.
+      // Use it for display only, and keep walking the link for earlier generations.
+      if (level + 1 === key.length && !parent?.name.trim()) {
+        const original = source.get(current.id)!
+        pedigree.ancestors[index]!.name = side === 'S' ? original.sireName : original.damName
       }
+      if (!parent) break
       if (path.has(parent.id)) {
         cycle = true
         pedigree.ancestors[index] = emptyAncestor()

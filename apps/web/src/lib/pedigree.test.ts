@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHerd, newAnimal } from '@rabbitry/core/model'
+import { importCsv } from '@rabbitry/core/exchange'
 import { preparePedigree } from './pedigree'
 
 function rabbit(id: string, name: string, sireId = '', damId = '') {
@@ -55,6 +56,32 @@ describe('Preparing a pedigree', () => {
       location: '',
     })
     expect(pedigree.results.total).toBe('91')
+  })
+  it('keeps all four grandparent names when linked records have incomplete details', () => {
+    const herd = importCsv(
+      [
+        'Id,Name,Fatherid,Motherid,Father,Mother,Registration,Group',
+        '1,Kit,2,3,,,,',
+        '2,Buck,4,5,Alder,Birch,,',
+        '3,Doe,6,7,Old name,Dahlia,,',
+        '4,,8,,,,,Arch._I:Pedigrees',
+        '5,,,,,,B05,Arch._I:Pedigrees',
+        '6,Cedar,,,,,C06,',
+        '7,Dahlia,,,,,D07,',
+        '8,Oak,,,,,,',
+      ].join('\n'),
+    )
+    const { pedigree, cycle } = preparePedigree(herd, '1')!
+    expect(cycle).toBe(false)
+    // IAGARB rows S. Sire, S. Dam, D. Sire, D. Dam and the first great-grandsire.
+    expect(pedigree.ancestors.slice(2, 7)).toMatchObject([
+      { name: 'Alder', tattoo: '' },
+      { name: 'Birch', tattoo: 'B05' },
+      { name: 'Cedar', tattoo: 'C06' },
+      { name: 'Dahlia', tattoo: 'D07' },
+      { name: 'Oak' },
+    ])
+    expect(herd.rabbits[3]!.name).toBe('')
   })
   it('retains shared ancestors on separate branches and resolves duplicate names by ID', () => {
     const herd = {
