@@ -86,20 +86,28 @@ test('wool weights convert in the list, detail and editor without rounding untou
   await expect(page.getByText(/8.64 oz prime · 1.13 oz grade 2/)).toBeVisible()
   await page.getByRole('navigation').getByText('Wool').click()
   await expect(page.getByText('Prime (oz)')).toBeVisible()
+  await expect(page.getByText('Thirds (oz)')).toBeVisible()
+  await expect(page.getByText('Date sheared')).toBeVisible()
+  await expect(page.getByText('Weight (lb)')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Maple.*0\.49.*06\/01\/2025.*9\.15/ })).toBeVisible()
   await page.getByLabel('Search records').fill('8.64')
   await page.getByRole('link', { name: /Maple/ }).click()
   await expect(page.getByLabel('Prime (oz)')).toHaveValue('8.64')
   await expect(page.getByLabel('Grade 2 (oz)')).toHaveValue('1.13')
-  await expect(page.getByLabel('Combings (oz)')).toHaveValue('0.49')
+  await expect(page.getByLabel('Thirds (oz)')).toHaveValue('0.49')
   await expect(page.getByLabel('Body weight (lb)')).toHaveValue('9.15')
   await page.getByLabel('Notes').fill('Spring')
-  await page.getByLabel('Combings (oz)').fill('2')
+  await page.getByLabel('Thirds (oz)').fill('2')
+  await page.getByLabel('Shearing date').fill('2025-06-12')
+  await page.getByLabel('Body weight (lb)').fill('9')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: /Wool/ })).toBeVisible()
   expect((await read()).data.wool[0]).toEqual({
     ...original.data.wool[0],
     notes: 'Spring',
     combings: '56.69904625',
+    date: '2025-06-12',
+    bodyWeight: '4082.33133',
   })
   await openSettings(page)
   await page.getByRole('radio', { name: /Metric/ }).check()
@@ -107,6 +115,10 @@ test('wool weights convert in the list, detail and editor without rounding untou
   await page.goto('/wool')
   await expect(page.getByText('Prime (g)')).toBeVisible()
   await expect(page.getByText('245', { exact: true })).toBeVisible()
+  await expect(page.getByText('Weight (g)')).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: /Maple.*56\.69904625.*06\/12\/2025.*4082\.33133/ }),
+  ).toBeVisible()
 })
 
 test.describe('touch settings', () => {

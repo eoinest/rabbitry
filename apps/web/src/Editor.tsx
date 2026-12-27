@@ -661,7 +661,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
             {field(row, 'date', 'Shearing date', 'date', true)}
             {weightField(row, 'prime', 'Prime', woolUnit)}
             {weightField(row, 'grade2', 'Grade 2', woolUnit)}
-            {weightField(row, 'combings', 'Combings', woolUnit)}
+            {weightField(row, 'combings', 'Thirds', woolUnit)}
             {weightField(row, 'bodyWeight', 'Body weight', bodyUnit)}
           </>
         )}

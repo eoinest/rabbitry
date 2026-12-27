@@ -32,7 +32,7 @@ type Props = {
 
 export function Records({ herd, kind, issues, list, setList }: Props) {
   const { user, imperial } = useRegister()
-  const { woolUnit } = weightUnits(imperial)
+  const { bodyUnit, woolUnit } = weightUnits(imperial)
   const { query, limit } = list
   const rows = useMemo(() => {
     if (kind === 'breeders') {
@@ -74,6 +74,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
                   displayWeight(r.grade2, woolUnit),
                   displayWeight(r.combings, woolUnit),
                   formatDate(date),
+                  displayWeight(r.bodyWeight, bodyUnit),
                 ]
         const search = [
           ...cells,
@@ -98,6 +99,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
               : [
                   cells[1] && `${cells[1]} ${woolUnit} prime`,
                   cells[2] && `${cells[2]} ${woolUnit} grade 2`,
+                  cells[3] && `${cells[3]} ${woolUnit} thirds`,
                 ]
         return {
           id: r.id,
@@ -116,7 +118,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
           ? a.cells[0].localeCompare(b.cells[0], 'en')
           : b.date.localeCompare(a.date, 'en'),
       )
-  }, [kind, herd, issues, woolUnit])
+  }, [kind, herd, issues, woolUnit, bodyUnit])
   const filters = kind === 'rabbits' ? ['All', 'Active', 'Archived'] : ['All']
   if (list.filter === 'Review' || rows.some((r) => r.flagged)) filters.push('Review')
   const filter = filters.includes(list.filter) ? list.filter : 'All'
@@ -134,29 +136,37 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
       'Rabbit',
       `Prime (${woolUnit})`,
       `Grade 2 (${woolUnit})`,
-      `Combings (${woolUnit})`,
-      'Sheared',
+      `Thirds (${woolUnit})`,
+      'Date sheared',
+      `Weight (${bodyUnit})`,
     ],
   }[kind]
-  const widths =
-    kind === 'breeders'
-      ? ['w-1/3', 'min-w-0 flex-1']
-      : kind === 'litters'
-        ? [
-            'min-w-0 flex-1',
-            'min-w-0 flex-1',
-            'w-12 md:w-20',
-            'w-16 md:w-24',
-            'w-20 md:w-28',
-            'w-12 md:w-20',
-          ]
-        : [
-            'min-w-0 flex-1',
-            'w-26 sm:w-32',
-            'hidden w-24 sm:block',
-            'hidden w-46 md:block',
-            'hidden w-28 lg:block',
-          ]
+  const widths = {
+    breeders: ['w-1/3', 'min-w-0 flex-1'],
+    rabbits: [
+      'min-w-0 flex-1',
+      'w-26 sm:w-32',
+      'hidden w-24 sm:block',
+      'hidden w-46 md:block',
+      'hidden w-28 lg:block',
+    ],
+    litters: [
+      'min-w-0 flex-1',
+      'min-w-0 flex-1',
+      'w-12 md:w-20',
+      'w-16 md:w-24',
+      'w-20 md:w-28',
+      'w-12 md:w-20',
+    ],
+    wool: [
+      'min-w-0 flex-1',
+      'w-18 md:w-24',
+      'w-20 md:w-24',
+      'w-18 md:w-24',
+      'w-24 md:w-28',
+      'w-20 md:w-24',
+    ],
+  }[kind]
   return (
     <>
       <div className="mb-4 flex items-center justify-between sm:mb-7">
@@ -230,12 +240,19 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
               )}
             </span>
             <span
-              className={`block text-[13px] text-neutral-500 ${kind === 'litters' ? 'text-pretty' : 'truncate'}`}
+              className={`block text-[13px] text-neutral-500 ${kind === 'litters' || kind === 'wool' ? 'text-pretty wrap-anywhere' : 'truncate'}`}
             >
               {[row.archive && 'Archived', row.subtitle].filter(Boolean).join(' · ')}
             </span>
           </span>
-          <span className="max-w-[40%] truncate text-neutral-500 sm:hidden">{row.detail}</span>
+          <span className="max-w-[40%] truncate text-right text-neutral-500 sm:hidden">
+            {row.detail}
+            {kind === 'wool' && row.cells[5] && (
+              <span className="block text-[13px]">
+                {row.cells[5]} {bodyUnit}
+              </span>
+            )}
+          </span>
           {row.cells.map((cell, i) => (
             <span
               className={

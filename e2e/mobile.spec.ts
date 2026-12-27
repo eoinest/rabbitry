@@ -246,7 +246,9 @@ test.describe('touch workflows', () => {
       page.getByRole('link', { name: /Maple × Ash.*2 weaned.*03\/18\/2025/ }),
     ).toBeVisible()
     await nav.getByText('Wool').tap()
-    await page.getByRole('link', { name: /Maple.*245 g prime.*06\/01\/2025/ }).tap()
+    await page
+      .getByRole('link', { name: /Maple.*245 g prime.*14 g thirds.*06\/01\/2025.*4150 g/ })
+      .tap()
     await expect(page.getByLabel('Prime (g)')).toHaveValue('245')
     await page.getByRole('button', { name: 'Cancel' }).tap()
     await expect(nav.getByText('Wool')).toHaveAttribute('aria-current', 'page')
