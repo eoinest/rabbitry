@@ -55,20 +55,29 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
     const flagged = new Set(issues.filter((i) => i.kind === kind).map((i) => i.id))
     return herd[kind]
       .map((r) => {
+        const date = 'sex' in r ? r.dob : 'born' in r ? r.born || r.bred : r.date
         const cells =
           'sex' in r
-            ? [label(r), r.tattoo, formatGender(r.sex), r.breed, r.dob]
+            ? [label(r), r.tattoo, formatGender(r.sex), r.breed, formatDate(date)]
             : 'born' in r
-              ? [name(r.damId), name(r.sireId), r.numberBorn, r.numberWeaned, r.born || r.bred]
+              ? [
+                  name(r.damId),
+                  name(r.sireId),
+                  r.numberBorn,
+                  r.numberWeaned,
+                  r.numberButchered ?? '',
+                  r.numberKept ?? '',
+                ]
               : [
                   name(r.rabbitId),
                   displayWeight(r.prime, woolUnit),
                   displayWeight(r.grade2, woolUnit),
                   displayWeight(r.combings, woolUnit),
-                  r.date,
+                  formatDate(date),
                 ]
         const search = [
           ...cells,
+          date,
           r.notes,
           ...('sex' in r
             ? [r.callName, r.color, r.breederId && breeders.get(r.breederId), r.registration]
@@ -83,6 +92,8 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
               ? [
                   r.numberBorn && r.numberBorn + ' born',
                   r.numberWeaned && r.numberWeaned + ' weaned',
+                  r.numberButchered && r.numberButchered + ' butchered',
+                  r.numberKept && r.numberKept + ' kept',
                 ]
               : [
                   cells[1] && `${cells[1]} ${woolUnit} prime`,
@@ -92,7 +103,8 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
           id: r.id,
           title: 'born' in r ? [cells[0], cells[1]].filter(Boolean).join(' × ') : cells[0],
           subtitle: subtitle.filter(Boolean).join(' · '),
-          detail: 'sex' in r ? (r.tattoo !== cells[0] ? r.tattoo : '') : formatDate(cells[4]),
+          detail: 'sex' in r ? (r.tattoo !== cells[0] ? r.tattoo : '') : formatDate(date),
+          date,
           cells,
           search,
           flagged: flagged.has(r.id),
@@ -102,7 +114,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
       .sort((a, b) =>
         kind === 'rabbits'
           ? a.cells[0].localeCompare(b.cells[0], 'en')
-          : b.cells[4].localeCompare(a.cells[4], 'en'),
+          : b.date.localeCompare(a.date, 'en'),
       )
   }, [kind, herd, issues, woolUnit])
   const filters = kind === 'rabbits' ? ['All', 'Active', 'Archived'] : ['All']
@@ -117,7 +129,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
   const cols = {
     breeders: ['Name', 'Address'],
     rabbits: ['Name', 'Tattoo', 'Sex', 'Breed', 'Born'],
-    litters: ['Dam', 'Sire', 'Born', 'Weaned', 'Born or bred'],
+    litters: ['Dam', 'Sire', 'Born', 'Weaned', 'Butchered', 'Kept'],
     wool: [
       'Rabbit',
       `Prime (${woolUnit})`,
@@ -129,13 +141,22 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
   const widths =
     kind === 'breeders'
       ? ['w-1/3', 'min-w-0 flex-1']
-      : [
-          'min-w-0 flex-1',
-          'w-26 sm:w-32',
-          'hidden w-24 sm:block',
-          'hidden w-46 md:block',
-          'hidden w-28 lg:block',
-        ]
+      : kind === 'litters'
+        ? [
+            'min-w-0 flex-1',
+            'min-w-0 flex-1',
+            'w-12 md:w-20',
+            'w-16 md:w-24',
+            'w-20 md:w-28',
+            'w-12 md:w-20',
+          ]
+        : [
+            'min-w-0 flex-1',
+            'w-26 sm:w-32',
+            'hidden w-24 sm:block',
+            'hidden w-46 md:block',
+            'hidden w-28 lg:block',
+          ]
   return (
     <>
       <div className="mb-4 flex items-center justify-between sm:mb-7">
@@ -208,7 +229,9 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
                 />
               )}
             </span>
-            <span className="block truncate text-[13px] text-neutral-500">
+            <span
+              className={`block text-[13px] text-neutral-500 ${kind === 'litters' ? 'text-pretty' : 'truncate'}`}
+            >
               {[row.archive && 'Archived', row.subtitle].filter(Boolean).join(' · ')}
             </span>
           </span>
@@ -222,7 +245,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
               }
               key={i}
             >
-              {(i === 4 ? formatDate(cell) : cell) || '—'}
+              {cell || '—'}
               {i === 0 && row.archive && (
                 <span className="ml-2 text-xs font-normal text-neutral-500">Archived</span>
               )}

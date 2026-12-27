@@ -41,6 +41,8 @@ export interface Litter {
   weaned: string
   numberBorn: string
   numberWeaned: string
+  numberButchered?: string
+  numberKept?: string
   notes: string
 }
 export interface Wool {
@@ -197,6 +199,10 @@ export function isHerd(value: unknown, { allowDraft = false } = {}): value is He
       if (!row || seen.has(row.id)) return false
       if (!row.id && !(allowDraft && key === 'rabbits' && row.id === '')) return false
       seen.add(row.id)
+      if (key === 'litters') {
+        for (const count of ['numberButchered', 'numberKept'])
+          if (row[count] !== undefined && typeof row[count] !== 'string') return false
+      }
       if (key === 'rabbits') {
         if (row.breederId !== undefined && !breederIds.has(row.breederId)) return false
         if (row.xmlId !== undefined && typeof row.xmlId !== 'string') return false

@@ -67,10 +67,21 @@ it('returns the original XML without rewriting untouched files', () => {
   expect(herd.litters[0]).toMatchObject({ numberBorn: '0', bred: '' })
 })
 
+it('preserves litter counts missing from older backups until explicitly cleared', () => {
+  const source = xml.replace('</NUMBERBORN>', '</NUMBERBORN><NUMBERKEPT>2</NUMBERKEPT>')
+  const herd = importXml(source)
+  delete herd.litters[0]!.numberKept
+  expect(exportXml(herd)).toBe(source)
+  herd.litters[0]!.numberKept = ''
+  expect(exportXml(herd)).not.toContain('NUMBERKEPT')
+})
+
 it('exports additions and removals by ID without merging repeated names', () => {
   const herd = importXml(xml)
   herd.rabbits.push({ ...herd.rabbits[0]!, id: '11', dob: '2024-12-09' })
   herd.litters[0]!.numberWeaned = '3'
+  herd.litters[0]!.numberButchered = '0'
+  herd.litters[0]!.numberKept = '2'
   herd.wool.shift()
   herd.wool[0]!.rabbitId = '11'
   const updated = exportXml(herd)

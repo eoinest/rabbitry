@@ -80,7 +80,7 @@ function sync<T extends { id: string }>(
   section: string,
   rows: T[],
   read: (record: Element) => T,
-  write: (row: T) => Record<string, string>,
+  write: (row: T) => Record<string, string | undefined>,
 ) {
   let changed = false
   const previous = new Map(
@@ -94,7 +94,8 @@ function sync<T extends { id: string }>(
     previous.delete(row.id)
     const node = old?.node ?? append(child(root, section) ?? append(root, section), 'Record')
     for (const [tag, value] of Object.entries(write(row))) {
-      if (value === (old?.before[tag] ?? '')) continue
+      // Older backups can omit fields that still exist in the retained XML.
+      if (value === undefined || value === (old?.before[tag] ?? '')) continue
       changed = true
       const existing = child(node, tag)
       if (value === '') existing?.remove()
@@ -199,6 +200,8 @@ function readLitter(node: Element): Litter {
     weaned: date(get('DATEWEANED')),
     numberBorn: get('NUMBERBORN'),
     numberWeaned: get('NUMBERWEANED'),
+    numberButchered: get('NUMBERBUTCHERED'),
+    numberKept: get('NUMBERKEPT'),
     notes: get('COMMENTS'),
   }
 }
@@ -252,6 +255,8 @@ export function exportXml(data: Herd): string {
     DATEWEANED: r.weaned,
     NUMBERBORN: r.numberBorn,
     NUMBERWEANED: r.numberWeaned,
+    NUMBERBUTCHERED: r.numberButchered,
+    NUMBERKEPT: r.numberKept,
     COMMENTS: r.notes,
   }))
   const wool = sync(root, 'Wool', herd.wool, readWool, (r) => ({

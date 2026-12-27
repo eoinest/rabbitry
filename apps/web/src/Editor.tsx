@@ -208,6 +208,8 @@ export function blank(herd: Herd, kind: Kind): Row {
       weaned: '',
       numberBorn: '',
       numberWeaned: '',
+      numberButchered: '',
+      numberKept: '',
       notes: '',
     }
   return {
@@ -377,7 +379,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
       <input
         className={input}
         type={type === 'date' && entry[key] && !isoDate(String(entry[key])) ? 'text' : type}
-        value={String(entry[key])}
+        value={String(entry[key] ?? '')}
         inputMode={type === 'number' ? 'numeric' : undefined}
         min={type === 'number' ? 0 : undefined}
         onChange={(e) => patch({ [key]: e.target.value })}
@@ -643,6 +645,8 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
             {field(row, 'numberBorn', 'Born', 'number')}
             {field(row, 'numberWeaned', 'Weaned', 'number')}
             {field(row, 'weaned', 'Date weaned', 'date', true)}
+            {field(row, 'numberButchered', 'Butchered', 'number')}
+            {field(row, 'numberKept', 'Kept', 'number')}
           </>
         )}
         {'rabbitId' in row && (

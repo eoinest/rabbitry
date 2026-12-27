@@ -100,6 +100,25 @@ test('account HTML includes saved records without a client data request and sign
   await expect(page.getByRole('link', { name: /Poppy/ })).toHaveCount(0)
 })
 
+test('litters distinguish missing counts from zero butchered or kept', async ({ page }) => {
+  await signIn(page)
+  await importTestHerd(page)
+  await page.getByRole('navigation').getByText('Litters').click()
+  await expect(page.getByText('Born or bred')).toHaveCount(0)
+  await expect(page.getByText('Butchered', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kept', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: /Maple Ash 2 2 — —/ }).click()
+  await page.getByLabel('Butchered').fill('0')
+  await page.getByLabel('Kept').fill('2')
+  await page.getByRole('button', { name: 'Save' }).click()
+  const litter = page.getByRole('link', { name: /Maple Ash 2 2 0 2/ })
+  await expect(litter).toBeVisible()
+  await page.reload()
+  await expect(litter).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 780 })
+  await expect(page.getByRole('link', { name: /Maple × Ash.*0 butchered.*2 kept/ })).toBeVisible()
+})
+
 test('litter and wool edits are addressable and persist on reload', async ({ page }) => {
   await signIn(page)
   await importTestHerd(page)
