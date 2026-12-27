@@ -5,6 +5,7 @@ import { createApp } from '../src/app'
 
 const sessions = new Map<string, Identity>()
 const herds = new Map<string, NonNullable<Awaited<ReturnType<typeof store.read>>>>()
+const emptyAccount = { version: 0, data: null, contact: null, imperial: false }
 const origin = 'http://127.0.0.1:5197'
 
 export function runtime(request: Request) {
@@ -62,13 +63,19 @@ export function runtime(request: Request) {
         return herds.get(owner) ?? null
       },
       async setImperial(owner, imperial) {
-        const current = herds.get(owner) ?? { version: 0, data: null }
+        const current = herds.get(owner) ?? emptyAccount
         herds.set(owner, { ...current, imperial })
+      },
+      async setContact(owner, contact) {
+        const current = herds.get(owner) ?? emptyAccount
+        if ((current.contact?.version ?? 0) !== contact.version) return false
+        herds.set(owner, { ...current, contact: { ...contact, version: contact.version + 1 } })
+        return true
       },
       async save(owner, version, data) {
         if ((herds.get(owner)?.version ?? 0) !== version) return false
         herds.set(owner, {
-          imperial: herds.get(owner)?.imperial ?? false,
+          ...(herds.get(owner) ?? emptyAccount),
           version: version + 1,
           data: JSON.parse(JSON.stringify(data)),
         })

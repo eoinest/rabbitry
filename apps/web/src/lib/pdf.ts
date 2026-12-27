@@ -1,4 +1,5 @@
 import type { Pedigree } from '@pedigree/iagarb'
+import type { Signer } from '@pedigree/iagarb/tree'
 
 let template: Promise<ArrayBuffer> | null = null
 
@@ -21,9 +22,11 @@ async function iagarbPdf(pedigree: Pedigree) {
   return renderPedigreePdf(pedigree, form)
 }
 
-export async function downloadPedigreePdf(pedigree: Pedigree, format: PdfFormat) {
-  const render = format === 'IAGARB' ? iagarbPdf : (await import('./treePdf')).treePdf
-  const bytes = await render(pedigree)
+export async function downloadPedigreePdf(pedigree: Pedigree, format: PdfFormat, signer: Signer) {
+  const bytes =
+    format === 'IAGARB'
+      ? await iagarbPdf(pedigree)
+      : await (await import('./treePdf')).treePdf(pedigree, signer)
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
   const a = document.createElement('a')
   a.href = url

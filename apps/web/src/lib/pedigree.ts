@@ -1,7 +1,11 @@
 import { ANCESTOR_SLOTS, buildPedigree, emptyAncestor, formatDate } from '@pedigree/iagarb'
-import { rabbitsWithBreeders, type Herd } from '@rabbitry/core/model'
+import { rabbitsWithBreeders, type Herd, type PedigreeContact } from '@rabbitry/core/model'
 
-export function preparePedigree(herd: Herd, id: string) {
+export function preparePedigree(
+  herd: Herd,
+  id: string,
+  farm?: Pick<PedigreeContact, 'farmName' | 'farmAddress'>,
+) {
   const normalize = (name: string) => name.trim().toLowerCase()
   const unique = new Map<string, string | null>()
   for (const rabbit of herd.rabbits) {
@@ -25,6 +29,11 @@ export function preparePedigree(herd: Herd, id: string) {
   // Compare IDs within each branch so shared ancestors across branches are retained.
   const source = new Map(herd.rabbits.map((r) => [r.id, r]))
   const pedigree = buildPedigree(rabbits, id)
+  // Never pair the account's farm address with a different breeder.
+  if (farm && !subject.breeder.trim() && !subject.address.trim()) {
+    pedigree.rabbit.breeder = farm.farmName
+    pedigree.rabbit.address = farm.farmAddress
+  }
   if (subject.judging) {
     const { evaluationDate, shearingDate } = subject.judging
     pedigree.judging = {

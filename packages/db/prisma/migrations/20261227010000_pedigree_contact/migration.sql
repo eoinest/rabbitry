@@ -1,0 +1,5 @@
+ALTER TABLE "AccountSettings"
+    ADD COLUMN "contactName" TEXT NOT NULL DEFAULT '',
+    ADD COLUMN "address" TEXT NOT NULL DEFAULT '',
+    ADD COLUMN "phone" TEXT NOT NULL DEFAULT '',
+    ADD COLUMN "contactVersion" INTEGER NOT NULL DEFAULT 0;

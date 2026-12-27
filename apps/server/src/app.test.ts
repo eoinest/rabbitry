@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { newAnimal, type Herd, type HerdData } from '@rabbitry/core/model'
+import { newAnimal, type Herd, type HerdData, type PedigreeContact } from '@rabbitry/core/model'
 import type { Identity, store } from '@rabbitry/db'
 import { createApp } from './app'
 
@@ -31,10 +31,21 @@ const login = {
   },
 }
 
+const emptyAccount = { version: 0, data: null, contact: null, imperial: false }
+const defaultContact: PedigreeContact = {
+  farmName: '',
+  farmAddress: '',
+  additionalAddresses: [],
+  name: user.name,
+  address: '',
+  phone: '',
+  version: 0,
+}
+
 function start(configured = true, seed?: HerdData) {
   const sessions = new Map<string, Identity>()
   let saved: Awaited<ReturnType<typeof store.read>> = seed
-    ? { data: JSON.parse(JSON.stringify(seed)), version: 1, imperial: false }
+    ? { data: JSON.parse(JSON.stringify(seed)), version: 1, imperial: false, contact: null }
     : null
   const mock: typeof store = {
     async signIn(key, identity) {
@@ -57,13 +68,19 @@ function start(configured = true, seed?: HerdData) {
     },
     async setImperial(ownerId, imperial) {
       assert.equal(ownerId, user.ownerId)
-      saved = { ...(saved ?? { version: 0, data: null }), imperial }
+      saved = { ...(saved ?? emptyAccount), imperial }
+    },
+    async setContact(ownerId, contact) {
+      assert.equal(ownerId, user.ownerId)
+      if ((saved?.contact?.version ?? 0) !== contact.version) return false
+      saved = { ...(saved ?? emptyAccount), contact: { ...contact, version: contact.version + 1 } }
+      return true
     },
     async save(ownerId, current, next) {
       assert.equal(ownerId, user.ownerId)
       if (current !== (saved?.version ?? 0)) return false
       saved = {
-        imperial: saved?.imperial ?? false,
+        ...(saved ?? emptyAccount),
         version: current + 1,
         data: JSON.parse(JSON.stringify(next)),
       }
@@ -77,6 +94,7 @@ function start(configured = true, seed?: HerdData) {
     initial: (cookie = '', headers = {}) =>
       app.initial(new Request(origin, { headers: { cookie, ...headers } })),
     saveUnits: app.saveUnits,
+    saveContact: app.saveContact,
     sessions,
   }
 }
@@ -187,7 +205,7 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
       configured: true,
       user: { id, name: user.name, email: user.email, picture: user.picture },
     },
-    snapshot: { version: 1, data, imperial: false },
+    snapshot: { version: 1, data, imperial: false, contact: defaultContact },
   })
   assert.equal((await api('logout', { method: 'POST', headers })).status, 204)
   assert.equal((await api('account-photo', { headers })).status, 401)
@@ -286,7 +304,12 @@ test('unit changes require the original signed-in account and leave herd version
   assert.equal((await update('wrong-account')).status, 409)
   assert.equal((await initial(cookie)).snapshot?.imperial, false)
   assert.deepEqual(await update(id), { status: 200, imperial: true })
-  assert.deepEqual((await initial(cookie)).snapshot, { version: 1, data, imperial: true })
+  assert.deepEqual((await initial(cookie)).snapshot, {
+    version: 1,
+    data,
+    imperial: true,
+    contact: defaultContact,
+  })
 })
 
 test('legacy herds gain stable local breeder links and writes reject invalid or missing breeders', async () => {
@@ -321,4 +344,43 @@ test('legacy herds gain stable local breeder links and writes reject invalid or 
   assert.equal(saved.version, 2)
   assert.equal(saved.data.breeders[0].address, 'Updated')
   assert.equal(saved.data.rabbits[0].breederId, breeder.id)
+})
+
+test('pedigree contact saves are private, versioned separately and can be cleared', async () => {
+  const { initial, sessions, saveContact, api } = start(true, data)
+  const cookie = '__Host-rabbitry-session=test'
+  const contact = {
+    farmName: 'Pine Hill',
+    farmAddress: '12 Farm Lane',
+    additionalAddresses: ['PO Box 115'],
+    name: 'A. Finch',
+    address: '14 Pine St\nSalem, OR',
+    phone: '503-555-0112',
+    version: 0,
+  }
+  const update = (userId: string, source = origin, details = contact) =>
+    saveContact(new Request(origin, { method: 'POST', headers: { cookie, origin: source } }), {
+      ...details,
+      userId,
+    })
+  assert.equal((await update(id)).status, 401)
+  sessions.set(createHash('sha256').update('test').digest('hex'), user)
+  assert.equal((await update(id, 'https://other.example')).status, 403)
+  assert.equal((await update('wrong-account')).status, 409)
+  assert.equal((await update(id)).status, 200)
+  assert.equal((await update(id, origin, defaultContact)).status, 409)
+  assert.deepEqual((await initial(cookie)).snapshot, {
+    version: 1,
+    data,
+    imperial: false,
+    contact: { ...contact, version: 1 },
+  })
+  assert.deepEqual(await (await api('herd', { headers: { cookie } })).json(), {
+    version: 1,
+    data,
+    email: user.email,
+  })
+  const blank = { ...defaultContact, name: '', version: 1 }
+  assert.equal((await update(id, origin, blank)).status, 200)
+  assert.deepEqual((await initial(cookie)).snapshot?.contact, { ...blank, version: 2 })
 })

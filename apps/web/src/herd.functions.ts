@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { redirect } from '@tanstack/react-router'
 import { appendResponseHeader, getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { runtime } from './runtime.server'
-import { isHerd, type Herd } from '@rabbitry/core/model'
+import { isHerd, type Herd, type PedigreeContact } from '@rabbitry/core/model'
 
 export const loadHerd = createServerFn({ method: 'GET' }).handler(async () => {
   setResponseHeader('Cache-Control', 'private, no-store')
@@ -39,6 +39,37 @@ export const saveUnits = createServerFn({ method: 'POST' })
     setResponseHeader('Cache-Control', 'private, no-store')
     const request = getRequest()
     return runtime(request).saveUnits(request, data)
+  })
+
+export const saveContact = createServerFn({ method: 'POST' })
+  .validator((input: PedigreeContact & { userId: string }) => {
+    if (
+      typeof input?.userId !== 'string' ||
+      typeof input.farmName !== 'string' ||
+      input.farmName.length > 120 ||
+      typeof input.farmAddress !== 'string' ||
+      input.farmAddress.length > 240 ||
+      !Array.isArray(input.additionalAddresses) ||
+      input.additionalAddresses.some(
+        (address) => typeof address !== 'string' || address.length > 240,
+      ) ||
+      typeof input.name !== 'string' ||
+      input.name.length > 120 ||
+      typeof input.address !== 'string' ||
+      input.address.length > 240 ||
+      typeof input.phone !== 'string' ||
+      input.phone.length > 40 ||
+      !Number.isSafeInteger(input.version) ||
+      input.version < 0 ||
+      input.version >= 2147483647
+    )
+      throw new Error('Invalid pedigree contact details.')
+    return input
+  })
+  .handler(({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store')
+    const request = getRequest()
+    return runtime(request).saveContact(request, data)
   })
 
 export const signOut = createServerFn({ method: 'POST' }).handler(async () => {

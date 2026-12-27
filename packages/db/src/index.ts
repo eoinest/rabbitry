@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient, type Session } from '@prisma/client'
+import { Prisma, PrismaClient, type AccountSettings, type Session } from '@prisma/client'
 
 const client = new PrismaClient()
 
@@ -34,13 +34,27 @@ export const store = {
   async read(ownerId: string) {
     // Either row can exist first. Load both with the existing account read.
     const rows = await client.$queryRaw<
-      { version: number; data: Prisma.JsonValue; imperial: boolean }[]
+      (Omit<AccountSettings, 'ownerId'> & { version: number; data: Prisma.JsonValue })[]
     >`
-      SELECT COALESCE("version", 0) AS version, "data", COALESCE("imperial", false) AS imperial
+      SELECT COALESCE("version", 0) AS version, "data", COALESCE("imperial", false) AS imperial,
+             COALESCE("contactVersion", 0) AS "contactVersion",
+             COALESCE("farmName", '') AS "farmName",
+             COALESCE("farmAddress", '') AS "farmAddress",
+             COALESCE("additionalAddresses", '{}'::text[]) AS "additionalAddresses",
+             COALESCE("contactName", '') AS "contactName",
+             COALESCE("address", '') AS address, COALESCE("phone", '') AS phone
       FROM "Herd" FULL JOIN "AccountSettings" USING ("ownerId")
       WHERE "ownerId" = ${ownerId}
     `
-    return rows.at(0) ?? null
+    const row = rows.at(0)
+    if (!row) return null
+    const { version, data, imperial, contactName, contactVersion, ...details } = row
+    return {
+      version,
+      data,
+      imperial,
+      contact: contactVersion ? { name: contactName, ...details, version: contactVersion } : null,
+    }
   },
 
   async setImperial(ownerId: string, imperial: boolean) {
@@ -49,6 +63,32 @@ export const store = {
       create: { ownerId, imperial },
       update: { imperial },
     })
+  },
+
+  async setContact(
+    ownerId: string,
+    contact: Pick<
+      AccountSettings,
+      'farmName' | 'farmAddress' | 'additionalAddresses' | 'address' | 'phone'
+    > & { name: string; version: number },
+  ) {
+    const { name, address, phone, version, farmName, farmAddress, additionalAddresses } = contact
+    const [, result] = await client.$transaction([
+      client.accountSettings.createMany({ data: [{ ownerId }], skipDuplicates: true }),
+      client.accountSettings.updateMany({
+        where: { ownerId, contactVersion: version },
+        data: {
+          contactName: name,
+          address,
+          phone,
+          farmName,
+          farmAddress,
+          additionalAddresses,
+          contactVersion: { increment: 1 },
+        },
+      }),
+    ])
+    return result.count === 1
   },
 
   async save(ownerId: string, version: number, data: Snapshot) {

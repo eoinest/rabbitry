@@ -7,6 +7,7 @@ import {
   linkBreeders,
   type Herd,
   type HerdData,
+  type PedigreeContact,
 } from '@rabbitry/core/model'
 import type { store as database, Identity } from '@rabbitry/db'
 import type { googleLogin } from './google.js'
@@ -129,17 +130,54 @@ export function createApp({ origin, login, store }: Config) {
         version: herd?.version ?? 0,
         data: linkBreeders(data),
         imperial: herd?.imperial ?? false,
+        contact: herd?.contact ?? {
+          farmName: '',
+          farmAddress: '',
+          additionalAddresses: [],
+          name: user.name === user.email ? '' : user.name,
+          address: '',
+          phone: '',
+          version: 0,
+        },
       },
     }
   }
 
-  async function saveUnits(req: Request, input: { userId: string; imperial: boolean }) {
+  async function settingsAccount(req: Request, userId: string) {
     if (req.headers.get('origin') !== origin) return { status: 403, error: 'Unexpected origin.' }
     const user = await identity(req)
     if (!user) return { status: 401, error: 'Your session expired. Sign in again.' }
-    if (input.userId !== accountId(user))
+    if (userId !== accountId(user))
       return { status: 409, error: 'Your account changed. Reload before saving again.' }
-    await store.setImperial(user.ownerId, input.imperial)
+    return { user }
+  }
+
+  async function saveContact(req: Request, input: PedigreeContact & { userId: string }) {
+    const account = await settingsAccount(req, input.userId)
+    if (!account.user) return { status: account.status, error: account.error }
+    const saved = await store.setContact(account.user.ownerId, {
+      farmName: input.farmName.trim(),
+      farmAddress: input.farmAddress.trim(),
+      additionalAddresses: input.additionalAddresses
+        .map((address) => address.trim())
+        .filter(Boolean),
+      name: input.name.trim(),
+      address: input.address.trim(),
+      phone: input.phone.trim(),
+      version: input.version,
+    })
+    if (!saved)
+      return {
+        status: 409,
+        error: 'Your contact details changed in another tab. Reload before saving again.',
+      }
+    return { status: 200 }
+  }
+
+  async function saveUnits(req: Request, input: { userId: string; imperial: boolean }) {
+    const account = await settingsAccount(req, input.userId)
+    if (!account.user) return { status: account.status, error: account.error }
+    await store.setImperial(account.user.ownerId, input.imperial)
     return { status: 200, imperial: input.imperial }
   }
 
@@ -327,5 +365,5 @@ export function createApp({ origin, login, store }: Config) {
       )
     }
   }
-  return { api, initial, save, saveUnits, logout }
+  return { api, initial, save, saveUnits, saveContact, logout }
 }

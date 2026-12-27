@@ -1,6 +1,6 @@
 import { createContext, use, useMemo, useState, type ReactNode } from 'react'
 import { review, type Issue } from '@rabbitry/core/review'
-import type { Herd } from '@rabbitry/core/model'
+import type { Herd, PedigreeContact } from '@rabbitry/core/model'
 import { useServerFn } from '@tanstack/react-start'
 import { useRouter } from '@tanstack/react-router'
 import { skipToken, useQuery } from '@tanstack/react-query'
@@ -10,6 +10,7 @@ type User = { id: string; name: string; email: string; picture: string | null }
 
 type RegisterState = {
   user: User
+  contact: PedigreeContact
   imperial: boolean
   herd: Herd
   issues: Issue[]
@@ -33,7 +34,7 @@ export function Register({
   children,
 }: {
   user: User
-  snapshot: { version: number; data: Herd; imperial: boolean }
+  snapshot: { version: number; data: Herd; imperial: boolean; contact: PedigreeContact }
   children: ReactNode
 }) {
   const router = useRouter()
@@ -67,5 +68,11 @@ export function Register({
       setBusy(false)
     }
   }
-  return <Context value={{ user, imperial, herd, empty, issues, busy, commit }}>{children}</Context>
+  return (
+    <Context
+      value={{ user, contact: snapshot.contact, imperial, herd, empty, issues, busy, commit }}
+    >
+      {children}
+    </Context>
+  )
 }

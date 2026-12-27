@@ -35,7 +35,7 @@ async function cageLabel(url: string, name: string) {
 }
 
 export function RabbitExport({ rabbit }: { rabbit: Animal }) {
-  const { user, herd } = useRegister()
+  const { user, herd, contact } = useRegister()
   const router = useRouter()
   const hydrated = useHydrated()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -58,9 +58,14 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
     setCycle(false)
     setPdfError('')
     try {
-      const prepared = preparePedigree(herd, rabbit.id)
+      const prepared = preparePedigree(
+        herd,
+        rabbit.id,
+        format === 'Horizontal tree' ? contact : undefined,
+      )
       if (!prepared) throw new Error('Rabbit not found.')
-      await downloadPedigreePdf(prepared.pedigree, format)
+      const { name, address, phone } = contact
+      await downloadPedigreePdf(prepared.pedigree, format, { name, address, phone })
       if (prepared.cycle) setCycle(true)
       else closeExport()
     } catch (e) {
@@ -152,7 +157,9 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
                   <span className="mt-0.5 block text-xs font-normal text-neutral-500">
                     {format === 'IAGARB'
                       ? 'Judging, points and wool'
-                      : 'Three generations in color'}
+                      : contact.address || contact.phone || contact.farmAddress
+                        ? 'Includes your contact details'
+                        : 'Three generations in color'}
                   </span>
                 </span>
                 <Download className="shrink-0 text-neutral-500" size={16} />

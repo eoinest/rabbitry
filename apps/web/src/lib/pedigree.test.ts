@@ -22,6 +22,30 @@ describe('Preparing a pedigree', () => {
     expect(pedigree.ancestors[0].breeder).toBe('East Farm')
   })
 
+  it('uses farm details only for the subject when breeder information is entirely absent', () => {
+    const farm = { farmName: 'Pine Hill', farmAddress: '12 Farm Lane' }
+    const herd = {
+      ...emptyHerd(),
+      rabbits: [
+        rabbit('1', 'Kit', '2'),
+        { ...rabbit('2', 'Ash'), breeder: 'Other Farm' },
+        { ...rabbit('3', 'Ivy'), address: 'Original address' },
+      ],
+    }
+    const { pedigree } = preparePedigree(herd, '1', farm)!
+    expect(pedigree.rabbit).toMatchObject({ breeder: 'Pine Hill', address: '12 Farm Lane' })
+    expect(pedigree.ancestors[0].breeder).toBe('Other Farm')
+    expect(preparePedigree(herd, '1')!.pedigree.rabbit).toMatchObject({ breeder: '', address: '' })
+    expect(preparePedigree(herd, '2', farm)!.pedigree.rabbit).toMatchObject({
+      breeder: 'Other Farm',
+      address: '',
+    })
+    expect(preparePedigree(herd, '3', farm)!.pedigree.rabbit).toMatchObject({
+      breeder: '',
+      address: 'Original address',
+    })
+  })
+
   it('uses the linked rabbit’s tree details even when parent names match', () => {
     const herd = {
       ...emptyHerd(),

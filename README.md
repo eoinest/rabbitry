@@ -7,11 +7,13 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 ## Everyday use
 
 - Use **Breeders** to save a name and optional address in your account. Choose a breeder or add one when editing a rabbit. Editing a breeder updates every linked rabbit. Choose **None** to unlink a rabbit. You can delete a breeder once no rabbits use it.
+- The **Horizontal tree PDF** prints the tattoo, breed, breeder or farm name and breeder address at the top. When a rabbit has no breeder details, the PDF uses your farm name and address from **Settings → General**.
+- Under **Settings → General**, save your name, phone number and personal addresses. The name defaults to your account name. Only the address in **Personal address** prints below the signature. Select **Use on pedigree** to swap in another address, then save. Clear any field to omit it.
 - Choose a breed or enter a custom one. Browse offspring and restore imported archived rabbits.
 - In a rabbit’s **Sire** and **Dam** fields, search by name or tattoo and choose a suggestion to link a rabbit. You can also type any text and leave the field without choosing. It stays plain text on the record and pedigree.
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
 - Record litters, weaning counts, shearing dates and wool weights.
-- Select your profile photo → **Settings** to choose **Metric** (grams) or **Imperial** (pounds for body weight and ounces for wool). RabbitTree saves the choice to your account. Records and exports stay in grams.
+- Select your profile photo → **Settings → Appearance** to choose **Metric** (grams) or **Imperial** (pounds for body weight and ounces for wool). RabbitTree saves the choice to your account. Records and exports stay in grams.
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. RabbitTree keeps uncertain links for manual review.
 - Select your profile photo → **Import database** or choose **Import file** on the empty register. Review the file counts, then choose **Import** for an empty register or **Add to herd** to add records alongside existing ones. Importing the same file again adds copies. Breeders with the same name and address are reused.
 

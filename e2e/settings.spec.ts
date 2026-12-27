@@ -9,6 +9,13 @@ async function openSettings(page: Page) {
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 }
 
+async function openAppearance(page: Page) {
+  await openSettings(page)
+  await page.getByRole('link', { name: 'Appearance' }).click()
+  await expect(page).toHaveURL(/\/settings\/appearance$/)
+  await expect(page.getByLabel('Farm address')).toHaveCount(0)
+}
+
 test('units are private, available before the first record and cached across navigation', async ({
   page,
   browser,
@@ -20,7 +27,7 @@ test('units are private, available before the first record and cached across nav
   page.on('request', (req) => {
     if (req.isNavigationRequest() || req.url().includes('/_serverFn/')) requests.push(req.method())
   })
-  await openSettings(page)
+  await openAppearance(page)
   const metric = page.getByRole('radio', { name: /Metric/ })
   const imperial = page.getByRole('radio', { name: /Imperial/ })
   await expect(metric).toBeChecked()
@@ -45,7 +52,7 @@ test('units are private, available before the first record and cached across nav
 
   const second = await browser.newPage()
   try {
-    const settings = new URL('/settings', page.url()).href
+    const settings = new URL('/settings/appearance', page.url()).href
     const anonymous = await second.request.get(settings)
     expect(await anonymous.text()).not.toContain('Measurement units')
     const rejected = await second.request.post(mutation.url(), {
@@ -59,10 +66,10 @@ test('units are private, available before the first record and cached across nav
     expect(await rejected.text()).toContain('Your session expired')
     await second.goto(new URL('/api/login', settings).href)
     await waitForAccount(second)
-    await openSettings(second)
+    await openAppearance(second)
     await expect(second.getByRole('radio', { name: /Metric/ })).toBeChecked()
     await second.setExtraHTTPHeaders({ 'x-test-account': account })
-    await second.goto(new URL('/api/login?returnTo=/settings', settings).href)
+    await second.goto(new URL('/api/login?returnTo=/settings/appearance', settings).href)
     await waitForAccount(second)
     await expect(second.getByRole('radio', { name: /Imperial/ })).toBeChecked()
   } finally {
@@ -77,7 +84,7 @@ test('wool weights convert in the list, detail and editor without rounding untou
   await importTestHerd(page)
   const read = async () => (await page.request.get('/api/herd')).json()
   const original = await read()
-  await openSettings(page)
+  await openAppearance(page)
   await page.getByRole('radio', { name: /Imperial/ }).check()
   await expect(page.getByRole('status')).toHaveText('Saved')
   expect(await read()).toEqual(original)
@@ -109,7 +116,7 @@ test('wool weights convert in the list, detail and editor without rounding untou
     date: '2025-06-12',
     bodyWeight: '4082.33133',
   })
-  await openSettings(page)
+  await openAppearance(page)
   await page.getByRole('radio', { name: /Metric/ }).check()
   await expect(page.getByRole('status')).toHaveText('Saved')
   await page.goto('/wool')
@@ -124,10 +131,36 @@ test('wool weights convert in the list, detail and editor without rounding untou
 test.describe('touch settings', () => {
   test.use({ viewport: { width: 360, height: 780 }, hasTouch: true })
 
+  test('choose a different personal address and remove an extra address', async ({ page }) => {
+    await signIn(page)
+    await openSettings(page)
+    const primary = page.getByLabel('Personal address')
+    const extra = page.getByLabel('Additional address 1')
+    const save = page.getByRole('button', { name: 'Save contact details' })
+    await primary.fill('Home')
+    await page.getByRole('button', { name: 'Add another address' }).tap()
+    await extra.fill('PO Box 101')
+    await page.getByRole('button', { name: 'Use on pedigree' }).tap()
+    await expect(primary).toHaveValue('PO Box 101')
+    await expect(extra).toHaveValue('Home')
+    await save.tap()
+    await expect(page.getByRole('status')).toHaveText('Contact details saved')
+    await page.reload()
+    await expect(primary).toHaveValue('PO Box 101')
+    await expect(extra).toHaveValue('Home')
+    await page.getByRole('button', { name: 'Remove' }).tap()
+    await save.tap()
+    await expect(page.getByRole('status')).toHaveText('Contact details saved')
+    await page.reload()
+    await expect(primary).toHaveValue('PO Box 101')
+    await expect(extra).toHaveCount(0)
+  })
+
   test('a failed save restores the selection and can be retried', async ({ page }) => {
     await signIn(page)
     await page.getByRole('button', { name: 'Account' }).tap()
     await page.getByRole('link', { name: 'Settings' }).tap()
+    await page.getByRole('link', { name: 'Appearance' }).tap()
     await page.route('**/_serverFn/**', (route) => route.abort(), { times: 1 })
     await page.getByText('Imperial', { exact: true }).tap()
     await expect(page.getByRole('alert')).toContainText('Could not save')
@@ -137,4 +170,55 @@ test.describe('touch settings', () => {
     await page.reload()
     await expect(page.getByRole('radio', { name: /Imperial/ })).toBeChecked()
   })
+})
+
+test('pedigree contact details survive reload, stay private and preserve a stale draft', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await signIn(page)
+  await openSettings(page)
+  await expect(page.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('radio', { name: /Metric/ })).toHaveCount(0)
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Sample')
+  await page.getByLabel('Farm name').fill('Cove Hill')
+  await page.getByLabel('Farm address').fill('20 Farm Road')
+  await page.getByRole('link', { name: 'Appearance' }).click()
+  await page.getByRole('link', { name: 'General' }).click()
+  await expect(page.getByLabel('Farm address')).toHaveValue('20 Farm Road')
+  const second = await context.newPage()
+  await second.goto('/settings')
+  await waitForAccount(second)
+  await second.getByLabel('Personal address').fill('Unsaved address')
+  await page.getByLabel('Name', { exact: true }).fill('Taylor Smith')
+  await page.getByLabel('Personal address').fill('17 Cove Lane\nSalem, OR')
+  await page.getByLabel('Phone number').fill('503-555-0112')
+  await page.getByRole('button', { name: 'Save contact details' }).click()
+  await expect(page.getByText('Contact details saved')).toBeVisible()
+  await second.getByRole('button', { name: 'Save contact details' }).click()
+  await expect(second.getByRole('alert')).toContainText('changed in another tab')
+  await expect(second.getByLabel('Personal address')).toHaveValue('Unsaved address')
+  await second.close()
+  const response = await page.reload()
+  const html = await response?.text()
+  expect(html).toContain('17 Cove Lane')
+  expect(html).toContain('20 Farm Road')
+  await expect(page.getByLabel('Farm name')).toHaveValue('Cove Hill')
+  await expect(page.getByLabel('Farm address')).toHaveValue('20 Farm Road')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Taylor Smith')
+  await expect(page.getByLabel('Personal address')).toHaveValue('17 Cove Lane\nSalem, OR')
+  await expect(page.getByLabel('Phone number')).toHaveValue('503-555-0112')
+  const other = await browser.newPage()
+  try {
+    const settings = page.url()
+    expect(await (await other.request.get(settings)).text()).not.toContain('17 Cove Lane')
+    await other.goto(new URL('/api/login?returnTo=/settings', settings).href)
+    await waitForAccount(other)
+    await expect(other.getByLabel('Farm address')).toHaveValue('')
+    await expect(other.getByLabel('Personal address')).toHaveValue('')
+    await expect(other.getByLabel('Phone number')).toHaveValue('')
+  } finally {
+    await other.close()
+  }
 })

@@ -12,16 +12,20 @@ export function PedigreePreview({ format, gender }: { format: PdfFormat; gender:
     >
       {format === 'Horizontal tree' ? (
         <>
-          <path d="M5 8h20" stroke="#525252" strokeWidth="3" />
+          <path d="M5 6h8 M32 6h24" stroke="#525252" strokeWidth="2" />
+          <path
+            d="M36 3h16 M32 9h24 M5 48h16 M5 51h12 M5 54h5 M5 60h12 M5 63h16"
+            stroke="#a3a3a3"
+          />
           {[1, 2, 4, 8].map((count, column) =>
             Array.from({ length: count }, (_, i) => (
               <rect
                 key={column + '-' + i}
                 x={5 + 20 * column}
-                y={3 + (31 * (2 * i + 1)) / count - 3.25}
+                y={11 + (27 * (2 * i + 1)) / count - 2.75}
                 rx="1"
                 width="18"
-                height="6.5"
+                height="5.5"
                 fill={column === 0 ? subject : i % 2 === 0 ? buck : doe}
               />
             )),
