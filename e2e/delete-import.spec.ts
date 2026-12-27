@@ -2,16 +2,69 @@ import { test, expect } from '@playwright/test'
 import { signIn } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
+test('import is a private page that validates files before saving', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('link', { name: 'Import file' }).click()
+  await expect(page).toHaveURL('/import')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const response = await page.reload()
+  expect(response?.headers()['cache-control']).toContain('no-store')
+  expect(await response?.text()).toMatch(/<h1[^>]*>Import database<\/h1>/)
+  const input = page.locator('input[type=file]:enabled')
+  await input.setInputFiles({
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  })
+  await expect(page.getByRole('alert')).toContainText('Invalid Rabbitry backup')
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0)
+  await input.setInputFiles({
+    name: 'rabbits.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Id,Name\n1,Indigo'),
+  })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('1 rabbit · 0 litters · 0 wool records')).toBeVisible()
+  await expect(page).toHaveURL('/import')
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
+})
+
+test('a stale import keeps the review and leaves the newer herd intact', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('link', { name: 'Import file' }).click()
+  await page.locator('input[type=file]:enabled').setInputFiles({
+    name: 'rabbits.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Id,Name\n1,Indigo'),
+  })
+  await expect(page.getByRole('heading', { name: 'Review import' })).toBeVisible()
+  const other = await page.context().newPage()
+  await other.goto('/')
+  await importTestHerd(other)
+  await other.close()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('changed in another tab')
+  await expect(page.getByText('rabbits.csv')).toBeVisible()
+  await page.goto('/rabbits')
+  await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Indigo/ })).toHaveCount(0)
+})
+
 test('backing up before replacement keeps the import review open', async ({ page }) => {
   await signIn(page)
   await importTestHerd(page)
   await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Import file' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Import records' })
+  await page.getByRole('link', { name: 'Import database' }).click()
+  await expect(page).toHaveURL('/import')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const main = page.getByRole('main')
   await expect(
-    dialog.getByRole('button', { name: /Full backup|Rabbit Register|Kintraks/ }),
+    main.getByRole('button', { name: /Full backup|Rabbit Register|Kintraks/ }),
   ).toHaveCount(0)
-  await dialog.locator('input[type=file]').setInputFiles({
+  await main.locator('input[type=file]:enabled').setInputFiles({
     name: 'new.xml',
     mimeType: 'application/xml',
     buffer: Buffer.from(
@@ -19,13 +72,13 @@ test('backing up before replacement keeps the import review open', async ({ page
     ),
   })
   const download = page.waitForEvent('download')
-  await dialog.getByRole('button', { name: 'Back up first' }).click()
+  await main.getByRole('button', { name: 'Back up first' }).click()
   const chunks = []
   for await (const chunk of await (await download).createReadStream()) chunks.push(chunk)
   const backup = Buffer.concat(chunks).toString()
   expect(backup).toContain('Poppy')
   expect(backup).not.toContain('Indigo')
-  await dialog.getByRole('button', { name: 'Replace herd' }).click()
+  await main.getByRole('button', { name: 'Replace herd' }).click()
   await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
 })
 
@@ -33,11 +86,11 @@ test('deleting the last imported rabbit leaves backup and unrelated XML availabl
   page,
 }) => {
   await signIn(page)
-  await page.getByRole('button', { name: 'Import file' }).click()
+  await page.getByRole('link', { name: 'Import file' }).click()
   const xml =
     '<ExportedData><Animals><Record><CID>12</CID><Name>Indigo</Name><Breed>English Angora</Breed></Record></Animals><Journal><Record><ID>1</ID><TEXTENTRY>Preserve this note</TEXTENTRY></Record></Journal></ExportedData>'
   await page
-    .locator('input[type=file]')
+    .locator('input[type=file]:enabled')
     .setInputFiles({ name: 'example.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) })
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('link', { name: /Indigo/ }).click()

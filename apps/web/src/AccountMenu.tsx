@@ -3,7 +3,6 @@ import { useId, useRef, useState } from 'react'
 import { Link, useHydrated } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useRegister } from './Register'
-import { ImportDialog } from './ImportDialog'
 import { signOut } from './herd.functions'
 
 export function AccountMenu({ allowImport }: { allowImport: boolean }) {
@@ -14,7 +13,6 @@ export function AccountMenu({ allowImport }: { allowImport: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
-  const [importing, setImporting] = useState(false)
   const [fallback, setFallback] = useState<{ picture: string; src: string | null }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -142,17 +140,16 @@ export function AccountMenu({ allowImport }: { allowImport: boolean }) {
               Export database
             </Link>
             {allowImport && (
-              <button
+              <Link
+                to="/import"
+                reloadDocument
                 className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
-                disabled={!hydrated || busy || saving}
-                onClick={() => {
-                  closeMenu()
-                  setImporting(true)
-                }}
+                disabled={busy || saving}
+                onClick={closeMenu}
               >
                 <Download size={17} />
-                Import file
-              </button>
+                Import database
+              </Link>
             )}
             <button
               className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
@@ -170,7 +167,6 @@ export function AccountMenu({ allowImport }: { allowImport: boolean }) {
           </div>
         </div>
       </dialog>
-      {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </>
   )
 }

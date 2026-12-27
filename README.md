@@ -11,7 +11,7 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
 - Record litters, weaning counts, shearing dates and wool weights.
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
-- Select your profile photo → **Import file**. You can also choose **Import file** directly on the empty register. Confirm the counts before replacing a herd.
+- Select your profile photo → **Import database** or choose **Import file** on the empty register. Choose a file and review the counts before importing. Use **Back up first** to save a copy of your current herd before replacing it.
 
 ## Judging
 

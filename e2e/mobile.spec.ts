@@ -9,7 +9,6 @@ test('navigation fits a phone with sign-in enabled', async ({ page }) => {
   const fits = async () =>
     expect(await page.locator('body').evaluate((b) => b.scrollWidth)).toBeLessThanOrEqual(375)
   await fits()
-  await expect(page.getByRole('button', { name: 'Import file' })).toBeEnabled()
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Fern')
   await page.getByText('Save', { exact: true }).click()
@@ -172,29 +171,48 @@ test.describe('touch workflows', () => {
     page,
   }) => {
     await page.getByRole('img', { name: 'Sample' }).tap()
-    await page.getByRole('button', { name: 'Import file' }).locator('svg.lucide-download').tap()
-    await expect(page.getByRole('dialog', { name: 'Account' })).toBeHidden()
-    const dialog = page.getByRole('dialog', { name: 'Import records' })
-    await expect(dialog.getByRole('button', { name: 'Choose file' })).toBeVisible()
-    await dialog.getByRole('button', { name: 'Cancel' }).tap()
+    const link = page.getByRole('link', { name: 'Import database' })
+    await expect(link).toHaveAttribute('href', '/import')
+    await link.locator('svg.lucide-download').tap()
+    await expect(page).toHaveURL('/import')
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Import database' })).toBeVisible()
+    const choose = page.getByRole('button', { name: 'Choose file' })
+    await expect(choose).toBeInViewport({ ratio: 1 })
+    const picker = page.waitForEvent('filechooser')
+    await choose.tap()
+    await (
+      await picker
+    ).setFiles({
+      name: 'new.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Id,Name\n1,Indigo'),
+    })
+    await expect(page.getByRole('button', { name: 'Replace herd' })).toBeInViewport({ ratio: 1 })
+    await page.getByRole('link', { name: 'Cancel' }).tap()
+    await expect(page).toHaveURL('/')
     await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
   })
 
-  test('the account menu can open export even if the client fails to start', async ({ page }) => {
-    await page.route('**/src/router.tsx*', (route) => route.abort(), { times: 1 })
-    await page.reload()
-    const account = page.getByRole('button', { name: 'Account' })
-    await account.getByRole('img', { name: 'Sample' }).tap()
-    const panel = page.getByRole('dialog', { name: 'Account' })
-    await expect(panel.getByRole('button', { name: 'Import file' })).toBeDisabled()
-    await panel.getByRole('button', { name: 'Back' }).tap()
-    await expect(panel).toBeHidden()
-    await account.tap()
-    await panel.getByRole('link', { name: 'Export database' }).tap()
-    await expect(page).toHaveURL('/export')
-    await expect(page.getByRole('button', { name: /Full backup/ })).toBeEnabled()
-  })
+  for (const action of ['Import', 'Export']) {
+    test(`the account menu can open ${action} even if the client fails to start`, async ({
+      page,
+    }) => {
+      await page.route('**/src/router.tsx*', (route) => route.abort(), { times: 1 })
+      await page.reload()
+      const account = page.getByRole('button', { name: 'Account' })
+      await account.getByRole('img', { name: 'Sample' }).tap()
+      const panel = page.getByRole('dialog', { name: 'Account' })
+      await panel.getByRole('button', { name: 'Back' }).tap()
+      await expect(panel).toBeHidden()
+      await account.tap()
+      await panel.getByRole('link', { name: `${action} database` }).tap()
+      await expect(page).toHaveURL('/' + action.toLowerCase())
+      await expect(
+        page.getByRole('button', { name: action === 'Export' ? /Full backup/ : /Choose file/ }),
+      ).toBeEnabled()
+    })
+  }
 
   test('return to the filtered herd and switch between dated records', async ({ page }) => {
     await page.getByRole('button', { name: 'Active' }).tap()

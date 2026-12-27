@@ -80,10 +80,10 @@ test('imported rabbit IDs stay in one path segment through sign-in', async ({ pa
   test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
   await page.setExtraHTTPHeaders({ 'x-test-account': randomUUID() })
   await page.goto('/api/login')
-  await page.getByRole('button', { name: 'Import file' }).click()
+  await page.getByRole('link', { name: 'Import file' }).click()
   const xml =
     '<ExportedData><Animals><Record><CID>A/B #7</CID><Name>Indigo</Name></Record></Animals></ExportedData>'
-  await page.locator('input[type=file]').setInputFiles({
+  await page.locator('input[type=file]:enabled').setInputFiles({
     name: 'sample.xml',
     mimeType: 'application/xml',
     buffer: Buffer.from(xml),

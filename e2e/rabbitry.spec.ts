@@ -4,21 +4,22 @@ import { importTestHerd } from './importTestHerd'
 
 async function expectEmptyHerd(page: Page) {
   const main = page.getByRole('main')
-  await expect(main.getByRole('link', { name: 'Add rabbit' })).toBeVisible()
-  await expect(main.getByRole('button')).toHaveText(['Import file'])
-  await expect(main.getByRole('button', { name: 'Import file' })).toBeEnabled()
+  await expect(main.getByRole('link')).toHaveText(['Add rabbit', 'Import file'])
+  await expect(main.getByRole('link', { name: 'Import file' })).toHaveAttribute('href', '/import')
+  await expect(main.getByRole('button')).toHaveCount(0)
   await expect(main.getByRole('heading')).toHaveCount(0)
 }
 
 test('the server requires sign-in before showing the register or a record URL', async ({
   page,
 }) => {
-  for (const path of ['/', '/export', '/rabbits/new', '/rabbits/5/edit']) {
+  for (const path of ['/', '/export', '/import', '/rabbits/new', '/rabbits/5/edit']) {
     const response = await page.goto(path)
     const html = await response?.text()
     expect(html).toContain('Sign in with Google')
     expect(html).not.toContain('Add rabbit')
     expect(html).not.toContain('Full backup')
+    expect(html).not.toContain('Choose file')
     await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
       'href',
       path === '/' ? '/api/login' : '/api/login?returnTo=' + encodeURIComponent(path),
@@ -125,7 +126,6 @@ test('import a herd, download both pedigree PDFs and reload the saved records', 
 })
 test('account record persists and can be deleted', async ({ page }) => {
   await signIn(page)
-  await expect(page.getByRole('button', { name: 'Import file' })).toBeEnabled()
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Meadow')
   await expect(page.getByRole('link', { name: 'Free and open source' })).toHaveCount(0)
@@ -148,9 +148,9 @@ test('import, review, search, and re-export Rabbit Register XML', async ({ page 
   await signIn(page)
   const xml =
     '<ExportedData><Animals><Record><CID>17</CID><Name>Ruby</Name><Sex>Doe</Sex><Ear_Num>XR4</Ear_Num><DamKey>17</DamKey></Record></Animals><Journal><Record><ID>6</ID><TEXTENTRY>sample</TEXTENTRY></Record></Journal></ExportedData>'
-  await page.getByRole('button', { name: 'Import file' }).click()
+  await page.getByRole('link', { name: 'Import file' }).click()
   await page
-    .locator('input[type=file]')
+    .locator('input[type=file]:enabled')
     .setInputFiles({ name: 'sample.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) })
   await expect(page.getByText(/flagged for review/)).toBeVisible()
   await page.getByRole('button', { name: 'Import', exact: true }).click()
@@ -178,7 +178,6 @@ test('import, review, search, and re-export Rabbit Register XML', async ({ page 
 
 test('Account edits keep the draft when another tab saves first', async ({ page }) => {
   await signIn(page)
-  await expect(page.getByRole('button', { name: 'Import file' })).toBeEnabled()
   await page.getByText('Add rabbit').click()
   await page.getByLabel('Name', { exact: true }).fill('Cloud')
   await page.getByText('Save', { exact: true }).click()

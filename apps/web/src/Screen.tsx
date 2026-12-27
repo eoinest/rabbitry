@@ -4,7 +4,6 @@ import { ArrowLeft, Plus, Rabbit, Layers, Scissors, Download } from 'lucide-reac
 import type { Herd, Kind } from '@rabbitry/core/model'
 import { Editor } from './Editor'
 import { Records, Detail, sections, initialList } from './Records'
-import { ImportDialog } from './ImportDialog'
 import { useRegister } from './Register'
 import { AccountMenu } from './AccountMenu'
 import { lists, loginHref, rabbitTarget } from './paths'
@@ -70,9 +69,7 @@ export function Frame({
 }
 
 export function ListPage({ kind }: { kind: Kind }) {
-  const { herd, empty, issues, busy } = useRegister()
-  const hydrated = useHydrated()
-  const [importing, setImporting] = useState(false)
+  const { herd, empty, issues } = useRegister()
   const navigate = useNavigate()
   const search = useSearch({ from: '__root__' })
   const list = {
@@ -88,10 +85,10 @@ export function ListPage({ kind }: { kind: Kind }) {
             <Plus size={16} />
             Add rabbit
           </Link>
-          <button className="soft" disabled={busy || !hydrated} onClick={() => setImporting(true)}>
+          <Link className="soft" to="/import">
             <Download size={17} />
             Import file
-          </button>
+          </Link>
         </div>
       ) : (
         <Records
@@ -114,7 +111,6 @@ export function ListPage({ kind }: { kind: Kind }) {
           issues={issues}
         />
       )}
-      {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </Frame>
   )
 }
