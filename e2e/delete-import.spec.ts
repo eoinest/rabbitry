@@ -3,13 +3,14 @@ import { test, expect } from '@playwright/test'
 import { signIn } from './signIn'
 import { importTestHerd, rabbitPath } from './importTestHerd'
 
-test('restoring the current backup assigns fresh UUIDs and reconnects the pedigree', async ({
+test('adding a backup preserves old links and gives the imported pedigree its own UUIDs', async ({
   page,
 }) => {
   await signIn(page)
   await importTestHerd(page)
   const poppy = page.getByRole('link', { name: /Poppy/ })
   const original = await poppy.getAttribute('href')
+  const maple = await page.getByRole('link', { name: /Maple/ }).getAttribute('href')
   expect(original).toMatch(rabbitPath)
   const account = page.getByRole('button', { name: 'Account' })
   await account.click()
@@ -27,16 +28,26 @@ test('restoring the current backup assigns fresh UUIDs and reconnects the pedigr
   })
   await expect(main.getByRole('heading', { name: 'Review import' })).toBeVisible()
   await expect(main).not.toContainText(original!.split('/')[2])
-  await main.getByRole('button', { name: 'Replace herd' }).click()
-  await expect(poppy).toHaveAttribute('href', rabbitPath)
-  expect(await poppy.getAttribute('href')).not.toBe(original)
-  await poppy.click()
-  await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
+  await main.getByRole('button', { name: 'Add to herd' }).click()
+  await expect(poppy).toHaveCount(2)
   await page.reload()
+  await expect(poppy).toHaveCount(2)
+  const copy = poppy.and(page.locator(`a:not([href="${original}"])`))
+  await expect(copy).toHaveAttribute('href', rabbitPath)
+  await copy.click()
+  const dam = page.getByRole('link', { name: 'Maple', exact: true })
+  await expect(dam).toHaveAttribute('href', rabbitPath)
+  await expect(dam).not.toHaveAttribute('href', maple!)
   await expect(page.getByRole('link', { name: 'Ash' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Fern Lane' })).toBeVisible()
   await page.goto(original!)
-  await expect(page.getByText(/Record not found/)).toBeVisible()
+  await expect(dam).toHaveAttribute('href', maple!)
+  await page.goto('/litters')
+  await expect(page.getByRole('link', { name: /Maple/ })).toHaveCount(2)
+  await page.goto('/wool')
+  await expect(page.getByRole('link', { name: /245/ })).toHaveCount(2)
+  await page.goto('/breeders')
+  await expect(page.getByRole('link', { name: /Fern Lane/ })).toHaveCount(1)
 })
 
 test('import is a private page that validates files before saving', async ({ page }) => {
@@ -90,7 +101,7 @@ test('a stale import keeps the review and leaves the newer herd intact', async (
   await expect(page.getByRole('link', { name: /Indigo/ })).toHaveCount(0)
 })
 
-test('backing up before replacement keeps the import review open', async ({ page }) => {
+test('backing up before adding XML saves only the existing herd', async ({ page }) => {
   await signIn(page)
   await importTestHerd(page)
   await page.getByRole('button', { name: 'Account' }).click()
@@ -115,7 +126,10 @@ test('backing up before replacement keeps the import review open', async ({ page
   const backup = Buffer.concat(chunks).toString()
   expect(backup).toContain('Poppy')
   expect(backup).not.toContain('Indigo')
-  await main.getByRole('button', { name: 'Replace herd' }).click()
+  await main.getByRole('button', { name: 'Add to herd' }).click()
+  await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
 })
 

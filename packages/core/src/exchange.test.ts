@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import { parseKinTrackCsv } from '@pedigree/iagarb'
-import { rabbitsWithBreeders, remapRabbitIds } from './model'
-import { exportCsv, exportXml, importCsv, importXml } from './exchange'
+import { isHerd, rabbitsWithBreeders, remapRabbitIds } from './model'
+import { appendHerd, exportCsv, exportXml, importCsv, importXml } from './exchange'
 
 const xml = `<ExportedData>
   <Animals>
@@ -224,4 +224,75 @@ it('preserves original breeder fields until an edit and updates linked records o
   const edited = exportXml(herd)
   expect(edited.match(/<Breeder2>Portland<\/Breeder2>/g)).toHaveLength(2)
   expect(edited).toContain('<Custom><Info>preserved')
+})
+
+it('adds CSV records without overwriting breeders or linking missing parents across herds', () => {
+  const current = importCsv('Id,Name,Fatherid,Breeder,address\n1,Hazel,2,Farm,East')
+  const incoming = importCsv(
+    'Id,Name,Fatherid,Breeder,address\n1,Ash,,Farm,West\n2,Kit,1,Farm,East\n3,Ivy,4,,',
+  )
+  incoming.breeders.push({ id: '3', name: 'Unused', address: '' })
+  const combined = appendHerd(current, incoming)
+  expect(isHerd(combined)).toBe(true)
+  const [hazel, ash, kit, ivy] = combined.rabbits
+  expect(hazel).toEqual(current.rabbits[0])
+  expect(kit.sireId).toBe(ash.id)
+  expect(kit.breederId).toBe(hazel.breederId)
+  expect(combined.breeders).toHaveLength(3)
+  expect(combined.breeders[2].name).toBe('Unused')
+  expect(rabbitsWithBreeders(combined)[1].address).toBe('West')
+  for (const missing of [hazel.sireId, ivy.sireId]) {
+    expect(combined.rabbits.some((r) => r.id === missing)).toBe(false)
+  }
+})
+
+it('appends XML-backed backups with overlapping source IDs and preserves both sets of custom fields', () => {
+  const original = importXml(xml)
+  for (const r of original.rabbits) r.xmlId = r.id
+  const current = remapRabbitIds(
+    original,
+    new Map([
+      ['8', 'doe'],
+      ['9', 'buck'],
+    ]),
+  )
+  const backup = importXml(
+    xml
+      .replace('preserved', 'incoming')
+      .replace('Test</TEXTENTRY>', 'New note</TEXTENTRY>')
+      .replace('<CID>0', '<CID>9'),
+  )
+  for (const r of backup.rabbits) r.xmlId = r.id
+  const saved = remapRabbitIds(
+    backup,
+    new Map([
+      ['8', 'doe'],
+      ['9', 'buck'],
+    ]),
+  )
+  const merged = appendHerd(current, saved)
+  expect(isHerd(merged)).toBe(true)
+  expect(merged.rabbits.slice(0, 2)).toEqual(current.rabbits)
+  const [, , doe, buck] = merged.rabbits
+  expect(doe.sireId).toBe(buck.id)
+  expect(merged.litters[1].damId).toBe(doe.id)
+  expect(merged.wool[3].rabbitId).toBe(buck.id)
+  expect(merged.wool[2].rabbitId).toBe('-8')
+  doe.name = 'Indigo'
+  const output = exportXml(merged)
+  const roundTrip = importXml(output)
+  expect(roundTrip.rabbits).toHaveLength(4)
+  expect(roundTrip.litters).toHaveLength(2)
+  expect(roundTrip.wool).toHaveLength(4)
+  expect(roundTrip.rabbits[2]).toMatchObject({ name: 'Indigo', sireId: buck.id })
+  expect(roundTrip.wool[3].rabbitId).toBe(buck.id)
+  const doc = new DOMParser().parseFromString(output, 'application/xml')
+  expect(Array.from(doc.querySelectorAll('Animals Info'), (el) => el.textContent)).toEqual([
+    'preserved',
+    'incoming',
+  ])
+  expect(Array.from(doc.querySelectorAll('Journal TEXTENTRY'), (el) => el.textContent)).toEqual([
+    'Test',
+    'New note',
+  ])
 })

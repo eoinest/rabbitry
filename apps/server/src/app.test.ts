@@ -229,7 +229,7 @@ test('login remembers an app destination through OAuth and rejects outside redir
   }
 })
 
-test('only the server assigns rabbit IDs, including on direct writes and backup replacement', async () => {
+test('only the server assigns rabbit IDs and legacy replacement requests are rejected', async () => {
   const migrated = newAnimal('ac32c20d-cc3c-4eb0-a8dc-dc61e9456262')
   const { api, initial } = start(true, { ...data, rabbits: [migrated] })
   const begin = await api('login')
@@ -267,15 +267,9 @@ test('only the server assigns rabbit IDs, including on direct writes and backup 
   assert.equal(kit.damId, dam.id)
   assert.equal(dam.sireId, '')
 
-  assert.equal((await put(2, saved, true)).status, 200)
-  const restored = (await initial(cookie)).snapshot!.data.rabbits
-  for (const rabbit of restored) {
-    assert.match(rabbit.id, uuid)
-    assert.ok(!saved.rabbits.some((r) => r.id === rabbit.id))
-  }
-  assert.equal(restored[2].sireId, restored[1].id)
-  assert.equal(restored[2].damId, restored[0].id)
-  assert.equal((await put(3, { ...data, rabbits: [draft, draft] })).status, 400)
+  assert.equal((await put(2, data, true)).status, 400)
+  assert.deepEqual((await initial(cookie)).snapshot!.data, saved)
+  assert.equal((await put(2, { ...data, rabbits: [draft, draft] })).status, 400)
 })
 
 test('unit changes require the original signed-in account and leave herd versions alone', async () => {

@@ -157,7 +157,8 @@ export function createApp({ origin, login, store }: Config) {
       !('version' in payload) ||
       !('data' in payload) ||
       !isHerd(payload.data, { allowDraft: true }) ||
-      ('replace' in payload && typeof payload.replace !== 'boolean') ||
+      // Reject imports from older clients that submit only the replacement herd.
+      ('replace' in payload && payload.replace !== false) ||
       typeof payload.version !== 'number' ||
       !Number.isSafeInteger(payload.version) ||
       payload.version < 0 ||
@@ -172,8 +173,7 @@ export function createApp({ origin, login, store }: Config) {
     if ('userId' in payload && payload.userId !== accountId(user))
       return { status: 409, error: 'Your account changed. Reload before saving again.' }
     if (email !== user.email) return conflict
-    const replace = 'replace' in payload && payload.replace
-    const current = version && !replace ? await store.read(user.ownerId) : null
+    const current = version ? await store.read(user.ownerId) : null
     if (current && current.version !== version) return conflict
     const previous = current?.data ?? emptyHerd()
     if (!isHerd(previous)) throw new Error('Invalid saved herd')

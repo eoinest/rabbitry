@@ -13,18 +13,16 @@ export const loadHerd = createServerFn({ method: 'GET' }).handler(async () => {
 })
 
 export const saveHerd = createServerFn({ method: 'POST' })
-  .validator(
-    (input: { userId: string; email: string; version: number; data: Herd; replace?: boolean }) => {
-      if (
-        typeof input?.userId !== 'string' ||
-        typeof input.email !== 'string' ||
-        !Number.isSafeInteger(input.version) ||
-        !isHerd(input.data, { allowDraft: true })
-      )
-        throw new Error('Invalid herd or version.')
-      return input
-    },
-  )
+  .validator((input: { userId: string; email: string; version: number; data: Herd }) => {
+    if (
+      typeof input?.userId !== 'string' ||
+      typeof input.email !== 'string' ||
+      !Number.isSafeInteger(input.version) ||
+      !isHerd(input.data, { allowDraft: true })
+    )
+      throw new Error('Invalid herd or version.')
+    return input
+  })
   .handler(({ data }) => {
     const request = getRequest()
     setResponseHeader('Cache-Control', 'private, no-store')

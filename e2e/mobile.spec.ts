@@ -188,10 +188,25 @@ test.describe('touch workflows', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('Id,Name\n1,Indigo'),
     })
-    await expect(page.getByRole('button', { name: 'Replace herd' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Add to herd' })).toBeInViewport({ ratio: 1 })
     await page.getByRole('link', { name: 'Cancel' }).tap()
     await expect(page).toHaveURL('/')
     await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Indigo/ })).toHaveCount(0)
+  })
+
+  test('adding a CSV keeps the original herd after reload', async ({ page }) => {
+    await page.goto('/import')
+    await page.locator('input[type=file]:enabled').setInputFiles({
+      name: 'new.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Id,Name\n1,Indigo'),
+    })
+    await page.getByRole('button', { name: 'Add to herd' }).tap()
+    await expect(page).toHaveURL('/rabbits')
+    await page.reload()
+    await expect(page.getByRole('link', { name: /Poppy/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Indigo/ })).toBeVisible()
   })
 
   for (const action of ['Import', 'Export']) {

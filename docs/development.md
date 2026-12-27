@@ -29,7 +29,7 @@ Serve stays configured across restarts. To remove the mapping, run `tailscale se
 
 ## Test records
 
-Sign in to an empty development account and use **Import file** with [Fern Lane](../e2e/fixtures/fern-lane.json). It contains six fictional rabbits across three generations, one litter and one wool record. Importing replaces the current herd. Back up existing records first.
+Sign in to an empty development account and use **Import file** with [Fern Lane](../e2e/fixtures/fern-lane.json). It contains six fictional rabbits across three generations, one litter and one wool record. Importing adds these records to your herd each time.
 
 ## Verification
 

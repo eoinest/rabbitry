@@ -13,7 +13,7 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 - Record litters, weaning counts, shearing dates and wool weights.
 - Select your profile photo → **Settings** to choose **Metric** (grams) or **Imperial** (pounds for body weight and ounces for wool). RabbitTree saves the choice to your account. Records and exports stay in grams.
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. RabbitTree keeps uncertain links for manual review.
-- Select your profile photo → **Import database** or choose **Import file** on the empty register. Choose a file and review the counts before importing. Use **Back up first** to save a copy of your current herd before replacing it.
+- Select your profile photo → **Import database** or choose **Import file** on the empty register. Review the file counts, then choose **Import** for an empty register or **Add to herd** to add records alongside existing ones. Importing the same file again adds copies. Breeders with the same name and address are reused.
 
 ## Judging
 
@@ -23,7 +23,7 @@ Expand **Judging** on a rabbit’s page to add or review the judge, dates, locat
 
 Sign in, open a rabbit and choose **Export → QR code → Download PNG**. The printable label includes the rabbit’s name. Scanning the code opens `/<userId>/<rabbitId>` and prompts you to sign in if needed, then returns to the rabbit. Only the owning account can open the record. The code omits search terms and filters.
 
-RabbitTree assigns each rabbit a random UUID when you save it. Importing a file or restoring a backup assigns fresh UUIDs, so print new labels after replacing a herd.
+RabbitTree assigns each rabbit a random UUID when you save it. Imported rabbits get new UUIDs. Existing cage labels keep working.
 
 ## Navigation
 
@@ -31,7 +31,7 @@ RabbitTree keeps the selected section, record and view in the URL. Rabbit pages 
 
 ## Storage and backups
 
-Sign in with Google to use RabbitTree. Each account has its own versioned herd in PostgreSQL. Select your profile photo → **Export database** to download your herd. Choose **Full backup · JSON** before replacing records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. RabbitTree no longer reads or writes browser herds.
+Sign in with Google to use RabbitTree. Each account has its own versioned herd in PostgreSQL. Select your profile photo → **Export database** to download your herd. Choose **Full backup · JSON** to save all records. If you used an older version with browser storage, export your herd from that version and import the JSON after signing in. RabbitTree no longer reads or writes browser herds.
 
 | Format              | Contents                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ |

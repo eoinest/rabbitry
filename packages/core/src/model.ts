@@ -109,12 +109,13 @@ export function remapRabbitIds(herd: Herd, ids: Map<string, string>): Herd {
 // Older snapshots and exchange files store breeder details on each rabbit.
 export type HerdData = Omit<Herd, 'breeders'> & { breeders?: Breeder[] }
 
+export const breederKey = (name: string, address: string) => JSON.stringify([name, address])
+
 // Store each name and address once. The flat Rabbit fields are for exchange files.
 export function linkBreeders(data: HerdData): Herd {
   const breeders = (data.breeders ?? []).map(({ id, name, address }) => ({ id, name, address }))
   const ids = new Set(breeders.map((b) => b.id))
-  const key = (name: string, address: string) => JSON.stringify([name, address])
-  const byDetails = new Map(breeders.map((b) => [key(b.name, b.address), b.id]))
+  const byDetails = new Map(breeders.map((b) => [breederKey(b.name, b.address), b.id]))
   // Stable across reads of a legacy herd, even before its first save.
   let next = 1
   const rabbits = data.rabbits.map((rabbit) => {
@@ -123,7 +124,7 @@ export function linkBreeders(data: HerdData): Herd {
       const { breeder: name, address } = rabbit
       // An address alone is not enough to identify a breeder. Keep it on the rabbit.
       if (!name.trim()) return rabbit
-      const details = key(name, address)
+      const details = breederKey(name, address)
       breederId = byDetails.get(details)
       if (!breederId) {
         while (ids.has(String(next))) next++

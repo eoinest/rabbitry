@@ -1,6 +1,7 @@
 import { parseCsv, parseKinTrackCsv, emptyPoints, POINT_KEYS } from '@pedigree/iagarb'
 import {
   newAnimal,
+  breederKey,
   linkBreeders,
   rabbitsWithBreeders,
   type HerdData,
@@ -230,11 +231,16 @@ export function importXml(text: string): Herd {
   })
 }
 
-export function exportXml(data: Herd): string {
-  // Match records in the retained XML by their original CID, including after a backup restore.
+// Backups use account UUIDs for links, while the retained XML still uses source CIDs.
+function withSourceIds(data: Herd) {
   const ids = new Map(data.rabbits.map((r) => [r.id, r.xmlId || r.id]))
   const herd = remapRabbitIds(data, ids)
   unique(herd.rabbits, 'rabbits')
+  return herd
+}
+
+export function exportXml(data: Herd): string {
+  const herd = withSourceIds(data)
   const root = parse(herd.originalXml || '<ExportedData><Animals/></ExportedData>')
   const animals = sync(root, 'Animals', rabbitsWithBreeders(herd), readAnimal, writeAnimal)
   const litters = sync(root, 'Litters', herd.litters, readLitter, (r) => ({
@@ -260,6 +266,117 @@ export function exportXml(data: Herd): string {
   }))
   if (herd.originalXml && !animals && !litters && !wool) return herd.originalXml
   return new XMLSerializer().serializeToString(root)
+}
+
+// Reserve both sets before assigning IDs so a collision never takes a later row's key.
+function collisions(
+  existing: string[],
+  incoming: string[],
+  existingRefs: string[] = [],
+  incomingRefs: string[] = [],
+) {
+  const existingIds = new Set(existing)
+  const taken = new Set([...existing, ...existingRefs])
+  const reserved = new Set([...taken, ...incoming, ...incomingRefs])
+  const changes = new Map<string, string>()
+  let next = 1
+  // A missing parent or wool link must not start pointing into the other herd.
+  const conflicts = new Set(incoming.filter((id) => taken.has(id)))
+  for (const id of incomingRefs) {
+    if (existingIds.has(id)) conflicts.add(id)
+  }
+  for (const id of conflicts) {
+    while (reserved.has(String(next))) next++
+    changes.set(id, String(next++))
+  }
+  return changes
+}
+
+function rabbitRefs(herd: Herd) {
+  return [
+    ...herd.rabbits.flatMap((r) => [r.sireId, r.damId]),
+    ...herd.litters.flatMap((l) => [l.sireId, l.damId]),
+    ...herd.wool.map((w) => w.rabbitId),
+  ]
+}
+
+function mergeXml(
+  current: string | undefined,
+  source: string | undefined,
+  rabbits: Map<string, string>,
+  litters: Map<string, string>,
+  wool: Map<string, string>,
+) {
+  if (!source) return current
+  if (!current && !rabbits.size && !litters.size && !wool.size) return source
+  const root = parse(source)
+  // Rekey the source nodes too so later edits patch the right custom fields.
+  function update(section: string, keys: Record<string, Map<string, string>>) {
+    for (const node of records(root, section)) {
+      const get = fields(node)
+      for (const [tag, changes] of Object.entries(keys)) {
+        const id = changes.get(get(tag))
+        if (id) child(node, tag)!.textContent = id
+      }
+    }
+  }
+  update('Animals', { CID: rabbits, SireKey: rabbits, DamKey: rabbits })
+  update('Litters', { ID: litters, SIREIDKEY: rabbits, DAMIDKEY: rabbits })
+  update('Wool', { WID: wool, CID: rabbits })
+  if (!current) return new XMLSerializer().serializeToString(root)
+  const combined = parse(current)
+  for (const section of Array.from(root.children)) {
+    const target = child(combined, section.tagName)
+    if (target && !section.hasAttributes() && child(section, 'Record')) {
+      while (section.firstChild) target.appendChild(section.firstChild)
+    } else combined.append(section)
+  }
+  return new XMLSerializer().serializeToString(combined)
+}
+
+export function appendHerd(current: Herd, imported: Herd): Herd {
+  const source = imported.originalXml ? withSourceIds(imported) : imported
+  const id = (row: { id: string }) => row.id
+  const rabbits = collisions(
+    current.rabbits.flatMap((r) => [r.id, r.xmlId || r.id]),
+    source.rabbits.map(id),
+    rabbitRefs(current),
+    rabbitRefs(source),
+  )
+  const litters = collisions(current.litters.map(id), source.litters.map(id))
+  const wool = collisions(current.wool.map(id), source.wool.map(id))
+  const added = remapRabbitIds(source, rabbits)
+
+  const breeders = [...current.breeders]
+  const byDetails = new Map(breeders.map((b) => [breederKey(b.name, b.address), b.id]))
+  const breederIds = collisions(breeders.map(id), source.breeders.map(id))
+  for (const breeder of source.breeders) {
+    const key = breederKey(breeder.name, breeder.address)
+    const match = byDetails.get(key)
+    if (match) breederIds.set(breeder.id, match)
+    else {
+      const newId = breederIds.get(breeder.id) ?? breeder.id
+      breeders.push({ ...breeder, id: newId })
+      byDetails.set(key, newId)
+    }
+  }
+
+  return {
+    ...current,
+    breeders,
+    rabbits: current.rabbits.concat(
+      added.rabbits.map((r) => ({
+        ...r,
+        xmlId: source.originalXml ? r.id : undefined,
+        breederId: r.breederId && (breederIds.get(r.breederId) ?? r.breederId),
+      })),
+    ),
+    litters: current.litters.concat(
+      added.litters.map((l) => ({ ...l, id: litters.get(l.id) ?? l.id })),
+    ),
+    wool: current.wool.concat(added.wool.map((w) => ({ ...w, id: wool.get(w.id) ?? w.id }))),
+    originalXml: mergeXml(current.originalXml, source.originalXml, rabbits, litters, wool),
+  }
 }
 
 // Prefix spreadsheet formulas when producing files for end users.

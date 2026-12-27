@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useHydrated, useNavigate } from '@tanstack/react-router'
 import { FolderOpen } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { importXml, importCsv } from '@rabbitry/core/exchange'
+import { appendHerd, importCsv, importXml } from '@rabbitry/core/exchange'
 import { isHerd, linkBreeders, type Herd } from '@rabbitry/core/model'
 import { review } from '@rabbitry/core/review'
 import { downloadHerd } from '../download'
@@ -56,7 +56,7 @@ function ImportPage() {
   async function save(data: Herd) {
     setError('')
     try {
-      await commit(data, { replace: true })
+      await commit(appendHerd(herd, data))
       await navigate({ to: '/rabbits', replace: true })
     } catch (e) {
       setError(String(e))
@@ -114,15 +114,13 @@ function ImportPage() {
               </p>
             </div>
             <p className="text-neutral-600">
-              {count(review(preview).length, 'item')} flagged for review. The full file will be
-              saved to your account.{' '}
-              {preview.originalXml
-                ? 'The original XML may include contacts and private notes.'
-                : ''}
+              {count(review(preview).length, 'item')} flagged for review in this file.{' '}
+              {preview.originalXml &&
+                'The XML saved to your account may include contacts and private notes.'}
             </p>
             {!empty && (
               <p>
-                This replaces the current herd.{' '}
+                Your existing records stay in place. Importing the same file again adds copies.{' '}
                 <button className="link" disabled={busy} onClick={() => downloadHerd(herd, 'json')}>
                   Back up first
                 </button>
@@ -141,7 +139,7 @@ function ImportPage() {
           </Link>
           {preview && (
             <button disabled={busy} className="btn" onClick={() => void save(preview)}>
-              {empty ? 'Import' : 'Replace herd'}
+              {empty ? 'Import' : 'Add to herd'}
             </button>
           )}
         </div>
