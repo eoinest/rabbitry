@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHerd, newAnimal, type Animal, type Litter } from '@rabbitry/core/model'
-import { removeRabbit } from './DeleteRabbit'
+import { rabbitDescriptions } from './ParentPicker'
 import { blank, descendants, validate } from './Editor'
 
 const sire: Animal = { ...newAnimal('1'), name: 'Ash', sex: 'male', dob: '2020-01-01' }
@@ -15,14 +15,20 @@ const kit: Animal = { ...newAnimal('3'), name: 'Pearl', dob: '2022-01-01', damId
 const herd = { ...emptyHerd(), rabbits: [sire, doe, kit] }
 
 describe('Herd editor', () => {
-  it('keeps missing parent references separate from new rabbits', () => {
-    expect(blank(herd, 'rabbits').id).toBe('5')
+  it('keeps a new rabbit unidentified until save without matching empty parent links', () => {
+    const draft = newAnimal('')
+    expect(blank(herd, 'rabbits')).toEqual(draft)
+    expect(
+      validate({ ...draft, name: 'June', dob: '2025-01-01', sex: 'female' }, draft, herd, true),
+    ).toBe('')
     expect(blank(herd, 'litters').id).toBe('1')
   })
-  it('does not reuse a printed cage URL after deleting the last rabbits', () => {
-    const saved = removeRabbit(removeRabbit({ ...emptyHerd(), rabbits: [sire, doe] }, '2'), '1')
-    expect(blank(saved, 'rabbits').id).toBe('3')
-    expect(blank(saved, 'litters').id).toBe('1')
+  it('keeps duplicate and unnamed rabbits selectable without displaying IDs', () => {
+    const choices = rabbitDescriptions([sire, { ...sire, id: 'other' }, newAnimal('missing')])
+    expect(new Set(choices.values()).size).toBe(3)
+    expect(choices.get('1')).toBe('Ash')
+    expect(choices.get('other')).toBe('Ash · 2020-01-01')
+    expect(choices.get('missing')).toBe('Unnamed rabbit')
   })
   it('excludes the subject and descendants from parent choices, including in a loop', () => {
     const unrelated = newAnimal('5')

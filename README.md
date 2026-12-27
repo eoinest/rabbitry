@@ -7,7 +7,7 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 ## Everyday use
 
 - Choose a breed or enter a custom one. Browse offspring and restore imported archived rabbits.
-- In a rabbit’s **Sire** and **Dam** fields, search by name, tattoo or ID and choose a suggestion to link a rabbit. You can also type any text and leave the field without choosing. It stays plain text on the record and pedigree.
+- In a rabbit’s **Sire** and **Dam** fields, search by name or tattoo and choose a suggestion to link a rabbit. You can also type any text and leave the field without choosing. It stays plain text on the record and pedigree.
 - Use **Edit → Delete rabbit** to remove one rabbit. Confirm the linked records first. Offspring, litters and wool records remain with the direct links cleared. The original file on disk and previously downloaded backups are unchanged.
 - Record litters, weaning counts, shearing dates and wool weights.
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. Rabbitry keeps uncertain links for manual review.
@@ -21,11 +21,11 @@ Expand **Judging** on a rabbit’s page to add or review the judge, dates, locat
 
 Sign in, open a rabbit and choose **Export → QR code → Download PNG**. The printable label includes the rabbit’s name. Scanning the code opens `/<userId>/<rabbitId>` and prompts you to sign in if needed, then returns to the rabbit. Only the owning account can open the record. The code omits search terms and filters.
 
-Check your labels after replacing the herd because an imported file may assign the same IDs to different rabbits.
+Rabbitry assigns each rabbit a random UUID when you save it. Importing a file or restoring a backup assigns fresh UUIDs, so print new labels after replacing a herd.
 
 ## Navigation
 
-Rabbitry keeps the selected section, record and view in the URL. Rabbit pages use `/{userId}/{rabbitId}` and edits use `/{userId}/rabbits/{rabbitId}/edit`. Older `/{userId}/rabbits/{rabbitId}` links keep the original account. Unscoped `/rabbits/{rabbitId}` links open within the signed-in account. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
+Rabbitry keeps the selected section, record and view in the URL. Rabbit pages use `/{userId}/{rabbitId}` and edits use `/{userId}/rabbits/{rabbitId}/edit`. Search text, filters and the number of visible rows survive refreshes and browser navigation. Links resolve against the signed-in account. Sharing a link does not grant access. Search text appears in browser history, so check the URL before sharing it.
 
 ## Storage and backups
 

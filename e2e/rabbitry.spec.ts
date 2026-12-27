@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signIn, waitForAccount } from './signIn'
-import { importTestHerd } from './importTestHerd'
+import { importTestHerd, rabbitPath } from './importTestHerd'
 
 async function expectEmptyHerd(page: Page) {
   const main = page.getByRole('main')
@@ -13,7 +13,8 @@ async function expectEmptyHerd(page: Page) {
 test('the server requires sign-in before showing the register or a record URL', async ({
   page,
 }) => {
-  for (const path of ['/', '/export', '/import', '/rabbits/new', '/rabbits/5/edit']) {
+  const edit = '/5ea837713e61d9db035105e53d5a586b/rabbits/ac32c20d-cc3c-4eb0-a8dc-dc61e9456262/edit'
+  for (const path of ['/', '/export', '/import', '/rabbits/new', edit]) {
     const response = await page.goto(path)
     const html = await response?.text()
     expect(html).toContain('Sign in with Google')
@@ -132,6 +133,9 @@ test('account record persists and can be deleted', async ({ page }) => {
   await page.getByLabel('Tattoo', { exact: true }).fill('FM002')
   await page.getByText('Save', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
+  const record = new URL(page.url())
+  expect(record.pathname).toMatch(rabbitPath)
+  await expect(page.getByRole('main')).not.toContainText(record.pathname.split('/')[2])
   expect(await page.evaluate(() => indexedDB.databases())).toEqual([])
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Meadow' })).toBeVisible()
@@ -142,6 +146,13 @@ test('account record persists and can be deleted', async ({ page }) => {
   await expectEmptyHerd(page)
   await page.reload()
   await expectEmptyHerd(page)
+  await page.getByRole('link', { name: 'Add rabbit' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Another rabbit')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Another rabbit' })).toBeVisible()
+  expect(page.url()).not.toBe(record.href)
+  await page.goto(record.href)
+  await expect(page.getByText(/Record not found/)).toBeVisible()
 })
 
 test('import, review, search, and re-export Rabbit Register XML', async ({ page }) => {

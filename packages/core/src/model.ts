@@ -11,6 +11,8 @@ export const judgingFields = {
 export const judgingKeys = Object.keys(judgingFields) as (keyof typeof judgingFields)[]
 
 export interface Animal extends Rabbit {
+  // Source CID for matching the original Rabbit Register XML on export.
+  xmlId?: string
   // Imported names may be lookup hints. A name typed in the editor is literal.
   sireTextOnly?: boolean
   damTextOnly?: boolean
@@ -48,7 +50,6 @@ export interface Herd {
   litters: Litter[]
   wool: Wool[]
   originalXml?: string
-  highestDeletedRabbitId?: number
 }
 export const emptyHerd = (): Herd => ({ rabbits: [], litters: [], wool: [] })
 export const newAnimal = (id: string): Animal => ({
@@ -78,18 +79,29 @@ export const newAnimal = (id: string): Animal => ({
 })
 export type Kind = 'rabbits' | 'litters' | 'wool'
 export const archived = (r: Animal) => /^arch/i.test(r.area)
-export const label = (r: Animal) => r.name || r.tattoo || 'Rabbit #' + r.id
+export const label = (r: Animal) => r.name || r.tattoo || 'Unnamed rabbit'
 
-// Imported backups and persisted account snapshots must have the same record shape.
-export function isHerd(value: unknown): value is Herd {
+// Only exact matches link records. Empty and unresolved source references stay unlinked.
+export function remapRabbitIds(herd: Herd, ids: Map<string, string>): Herd {
+  const reference = (id: string) => id && (ids.get(id) ?? id)
+  const parents = <T extends Animal | Litter>(row: T) => ({
+    ...row,
+    sireId: reference(row.sireId),
+    damId: reference(row.damId),
+  })
+  return {
+    ...herd,
+    rabbits: herd.rabbits.map((r) => ({ ...parents(r), id: ids.get(r.id) ?? r.id })),
+    litters: herd.litters.map(parents),
+    wool: herd.wool.map((w) => ({ ...w, rabbitId: reference(w.rabbitId) })),
+  }
+}
+
+// Only the save request can contain a single rabbit draft with a blank ID.
+export function isHerd(value: unknown, { allowDraft = false } = {}): value is Herd {
   if (typeof value !== 'object' || !value) return false
   const data = Object.fromEntries(Object.entries(value))
   if (typeof (data.originalXml ?? '') !== 'string') return false
-  if (
-    data.highestDeletedRabbitId !== undefined &&
-    !Number.isSafeInteger(data.highestDeletedRabbitId)
-  )
-    return false
   for (const [key, model] of Object.entries({
     rabbits: newAnimal(''),
     litters: {
@@ -117,9 +129,11 @@ export function isHerd(value: unknown): value is Herd {
     const seen = new Set()
     if (!Array.isArray(data[key])) return false
     for (const row of data[key]) {
-      if (!row?.id || seen.has(row.id)) return false
+      if (!row || seen.has(row.id)) return false
+      if (!row.id && !(allowDraft && key === 'rabbits' && row.id === '')) return false
       seen.add(row.id)
       if (key === 'rabbits') {
+        if (row.xmlId !== undefined && typeof row.xmlId !== 'string') return false
         for (const flag of ['sireTextOnly', 'damTextOnly'])
           if (row[flag] !== undefined && typeof row[flag] !== 'boolean') return false
       }

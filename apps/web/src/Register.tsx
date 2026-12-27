@@ -13,7 +13,7 @@ type RegisterState = {
   issues: Issue[]
   empty: boolean
   busy: boolean
-  commit: (herd: Herd) => Promise<void>
+  commit: (herd: Herd, options?: { replace: boolean }) => Promise<string | undefined>
 }
 
 const Context = createContext<RegisterState | null>(null)
@@ -40,15 +40,16 @@ export function Register({
   const empty =
     !herd.rabbits.length && !herd.litters.length && !herd.wool.length && !herd.originalXml
   const issues = useMemo(() => review(herd), [herd])
-  async function commit(data: Herd) {
+  async function commit(data: Herd, { replace } = { replace: false }) {
     setBusy(true)
     try {
       const result = await persist({
-        data: { email: user.email, version: snapshot.version, data },
+        data: { email: user.email, version: snapshot.version, data, replace },
       })
       if (result.status === 401) await router.invalidate({ sync: true })
       if (result.error) throw new Error(result.error)
       await router.invalidate({ sync: true })
+      return result.createdRabbitId
     } finally {
       setBusy(false)
     }

@@ -160,10 +160,11 @@ export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
   async function save(data: Herd) {
     setError('')
     try {
-      await commit(data)
-      if (kind === 'rabbits' && (!id || data.rabbits.some((r) => r.id === id))) {
+      const createdRabbitId = await commit(data)
+      const rabbitId = id || createdRabbitId
+      if (kind === 'rabbits' && rabbitId && (!id || data.rabbits.some((r) => r.id === id))) {
         await navigate({
-          ...rabbitTarget(user.id, id || data.rabbits.at(-1)!.id),
+          ...rabbitTarget(user.id, rabbitId),
           search: true,
           replace: true,
         })

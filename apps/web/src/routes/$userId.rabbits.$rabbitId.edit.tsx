@@ -1,11 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { recordId } from '../paths'
-import { EditPage } from '../Screen'
+import { validateRabbitPath } from '../paths'
+import { useRegister } from '../Register'
+import { EditPage, Missing } from '../Screen'
 
 export const Route = createFileRoute('/$userId/rabbits/$rabbitId/edit')({
+  loader: ({ params }) => validateRabbitPath(params),
   component: Page,
 })
 
 function Page() {
-  return <EditPage kind="rabbits" id={recordId(Route.useParams().rabbitId)} />
+  const { user } = useRegister()
+  const { userId, rabbitId } = Route.useParams()
+  if (user.id !== userId) return <Missing kind="rabbits" />
+  return <EditPage kind="rabbits" id={rabbitId} />
 }

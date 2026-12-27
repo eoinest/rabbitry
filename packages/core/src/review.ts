@@ -19,7 +19,7 @@ export function review(herd: Herd) {
     visit(r.damId)
     path.delete(id)
   }
-  const pair = new Map<string, string>()
+  const pair = new Set<string>()
   for (const kind of ['rabbits', 'litters'] as const) {
     for (const r of herd[kind]) {
       const flag = (message: string) => issues.push({ kind, id: r.id, message })
@@ -27,8 +27,8 @@ export function review(herd: Herd) {
         visit(r.id)
         if (r.name && r.tattoo) {
           const key = JSON.stringify([r.name, r.tattoo]).toLowerCase()
-          if (pair.has(key)) flag('Same name and tattoo as #' + pair.get(key))
-          else pair.set(key, r.id)
+          if (pair.has(key)) flag('Another rabbit has the same name and tattoo')
+          else pair.add(key)
         }
         if (!r.name && !r.tattoo) flag('No name or tattoo')
       } else if (r.weaned && r.born && r.weaned < r.born) flag('Weaned before birth')
@@ -38,15 +38,15 @@ export function review(herd: Herd) {
         const role = field === 'sireId' ? 'Sire' : 'Dam'
         const parent = byId.get(id)
         const born = 'dob' in r ? r.dob : r.born
-        if (!parent) flag(role + ' #' + id + ' is missing')
+        if (!parent) flag(role + ' is missing')
         else if (parent.sex && parent.sex !== (field === 'sireId' ? 'male' : 'female'))
-          flag(role + ' #' + id + ' has conflicting sex')
+          flag(role + ' has conflicting sex')
         else if (
           /^\d{4}-\d{2}-\d{2}$/.test(parent.dob) &&
           /^\d{4}-\d{2}-\d{2}$/.test(born) &&
           parent.dob >= born
         )
-          flag(role + ' #' + id + ' is not older')
+          flag(role + ' is not older')
       }
     }
   }
@@ -55,7 +55,7 @@ export function review(herd: Herd) {
       issues.push({
         kind: 'wool',
         id: w.id,
-        message: 'Unlinked rabbit ID ' + (w.rabbitId || 'unknown'),
+        message: 'Unlinked rabbit',
       })
   return issues
 }

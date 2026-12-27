@@ -56,7 +56,7 @@ function ImportPage() {
   async function save(data: Herd) {
     setError('')
     try {
-      await commit(data)
+      await commit(data, { replace: true })
       await navigate({ to: '/rabbits', replace: true })
     } catch (e) {
       setError(String(e))

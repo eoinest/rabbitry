@@ -4,7 +4,7 @@ import { pointLabels } from './Judging'
 import { useMediaQuery } from './useMediaQuery'
 import { DeleteRabbit } from './DeleteRabbit'
 import { BreedPicker } from './BreedPicker'
-import { ParentPicker } from './ParentPicker'
+import { ParentPicker, rabbitDescriptions } from './ParentPicker'
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   archived,
@@ -60,10 +60,7 @@ function Picker({
 }) {
   const list = useId()
   const options = useMemo(
-    () =>
-      new Map(
-        rabbits.map((r) => [[r.name, r.tattoo, '#' + r.id].filter(Boolean).join(' · '), r.id]),
-      ),
+    () => new Map([...rabbitDescriptions(rabbits)].map(([id, text]) => [text, id])),
     [rabbits],
   )
   const choices = useMemo(
@@ -72,7 +69,7 @@ function Picker({
   )
   const [query, setQuery] = useState(() => {
     if (!value) return ''
-    return [...options].find(([, id]) => id === value)?.[0] ?? 'Unlinked #' + value
+    return [...options].find(([, id]) => id === value)?.[0] ?? 'Unlinked rabbit'
   })
   return (
     <Field label={label} wide>
@@ -82,7 +79,7 @@ function Picker({
         required={required}
         className={input}
         autoComplete="off"
-        placeholder="Search by name, tattoo or ID"
+        placeholder="Search by name or tattoo"
         value={query}
         onFocus={(e) => e.target.select()}
         onChange={(e) => {
@@ -101,18 +98,12 @@ function Picker({
 }
 
 export function blank(herd: Herd, kind: Kind): Row {
+  if (kind === 'rabbits') return newAnimal('')
   const ids = herd[kind].map((row) => row.id)
-  // Never let a newly generated ID adopt an unresolved imported reference.
-  if (kind === 'rabbits') {
-    if (herd.highestDeletedRabbitId) ids.push(String(herd.highestDeletedRabbitId))
-    for (const r of [...herd.rabbits, ...herd.litters]) ids.push(r.sireId, r.damId)
-    for (const w of herd.wool) ids.push(w.rabbitId, w.rabbitId.replace(/^-(?=\d+$)/, ''))
-  }
   let n = ids.reduce((max, id) => (Number.isSafeInteger(+id) ? Math.max(max, +id) : max), 0) + 1
   if (!Number.isSafeInteger(n)) n = 1
   while (ids.includes(String(n))) n++
   const id = String(n)
-  if (kind === 'rabbits') return newAnimal(id)
   if (kind === 'litters')
     return {
       id,
@@ -161,7 +152,7 @@ export function validate(row: Row, before: Row, herd: Herd, creating: boolean) {
   if ('sex' in row && 'sex' in before) {
     if (!row.name.trim() && !row.tattoo.trim() && (creating || before.name || before.tattoo))
       return 'Enter a name or tattoo to identify this rabbit.'
-    if (isoDate(row.dob) && row.dob !== before.dob) {
+    if (!creating && isoDate(row.dob) && row.dob !== before.dob) {
       const offspring = [...herd.rabbits, ...herd.litters].filter(
         (r) => r.sireId === row.id || r.damId === row.id,
       )
@@ -173,7 +164,7 @@ export function validate(row: Row, before: Row, herd: Herd, creating: boolean) {
       )
         return 'Check the birth date. This rabbit has offspring born on or before that day.'
     }
-    if (row.sex !== before.sex && row.sex) {
+    if (!creating && row.sex !== before.sex && row.sex) {
       const key = row.sex === 'male' ? 'damId' : 'sireId'
       if ([...herd.rabbits, ...herd.litters].some((child) => child[key] === row.id))
         return 'The selected sex conflicts with a parent link. Check the offspring first.'

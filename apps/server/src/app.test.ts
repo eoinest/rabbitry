@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
+import { newAnimal, type Herd } from '@rabbitry/core/model'
 import type { Identity, store } from '@rabbitry/db'
 import { createApp } from './app'
 
@@ -30,9 +31,11 @@ const login = {
   },
 }
 
-function start(configured = true) {
+function start(configured = true, seed?: Herd) {
   const sessions = new Map<string, Identity>()
-  let version = 0
+  let saved: Awaited<ReturnType<typeof store.read>> = seed
+    ? { data: JSON.parse(JSON.stringify(seed)), version: 1 }
+    : null
   const mock: typeof store = {
     async signIn(key, identity) {
       sessions.set(key, identity)
@@ -50,12 +53,12 @@ function start(configured = true) {
     },
     async read(ownerId) {
       assert.equal(ownerId, user.ownerId)
-      return version ? { data, version } : null
+      return saved
     },
-    async save(ownerId, current) {
+    async save(ownerId, current, next) {
       assert.equal(ownerId, user.ownerId)
-      if (current !== version) return false
-      version++
+      if (current !== (saved?.version ?? 0)) return false
+      saved = { version: current + 1, data: JSON.parse(JSON.stringify(next)) }
       return true
     },
   }
@@ -197,8 +200,8 @@ test('login remembers an app destination through OAuth and rejects outside redir
   }
 
   for (const path of [
-    '/' + id + '/A%2FB',
-    '/' + id + '/rabbits/A%2FB',
+    '/' + id + '/ac32c20d-cc3c-4eb0-a8dc-dc61e9456262',
+    '/' + id + '/rabbits/ac32c20d-cc3c-4eb0-a8dc-dc61e9456262/edit',
     '/wool/3/edit?q=12:30&filter=review#notes',
   ]) {
     assert.equal(await signIn(path), path)
@@ -215,4 +218,53 @@ test('login remembers an app destination through OAuth and rejects outside redir
   ]) {
     assert.equal(await signIn(path), '/')
   }
+})
+
+test('only the server assigns rabbit IDs, including on direct writes and backup replacement', async () => {
+  const migrated = newAnimal('ac32c20d-cc3c-4eb0-a8dc-dc61e9456262')
+  const { api, initial } = start(true, { ...data, rabbits: [migrated] })
+  const begin = await api('login')
+  const state = new URL(begin.headers.get('location')!).searchParams.get('state')
+  const done = await api('callback?code=test-code&state=' + state, {
+    headers: { cookie: begin.headers.get('set-cookie')!.split(';')[0] },
+  })
+  const cookie = done.headers
+    .getSetCookie()
+    .find((c) => c.startsWith('__Host-rabbitry-session='))!
+    .split(';')[0]
+  const put = (version: number, data: Herd, replace = false) =>
+    api('herd', {
+      method: 'PUT',
+      headers: { cookie, origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ version, data, replace, email: user.email }),
+    })
+  const supplied = '3d892473-432a-427b-9a70-c4b47cf03965'
+  const draft = { ...newAnimal(''), sireId: supplied, damId: migrated.id }
+  const response = await put(1, {
+    ...data,
+    rabbits: [migrated, { ...newAnimal(supplied), damId: 'missing' }, draft],
+  })
+  assert.equal(response.status, 200)
+  const saved = (await initial(cookie)).snapshot!.data
+  const [dam, sire, kit] = saved.rabbits
+  const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
+  assert.deepEqual(dam, migrated)
+  assert.match(sire.id, uuid)
+  assert.notEqual(sire.id, supplied)
+  assert.equal(sire.damId, 'missing')
+  assert.match(kit.id, uuid)
+  assert.equal(kit.id, (await response.json()).createdRabbitId)
+  assert.equal(kit.sireId, sire.id)
+  assert.equal(kit.damId, dam.id)
+  assert.equal(dam.sireId, '')
+
+  assert.equal((await put(2, saved, true)).status, 200)
+  const restored = (await initial(cookie)).snapshot!.data.rabbits
+  for (const rabbit of restored) {
+    assert.match(rabbit.id, uuid)
+    assert.ok(!saved.rabbits.some((r) => r.id === rabbit.id))
+  }
+  assert.equal(restored[2].sireId, restored[1].id)
+  assert.equal(restored[2].damId, restored[0].id)
+  assert.equal((await put(3, { ...data, rabbits: [draft, draft] })).status, 400)
 })

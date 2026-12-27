@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { parse, serialize } from 'cookie'
-import { emptyHerd, isHerd } from '@rabbitry/core/model'
+import { emptyHerd, isHerd, remapRabbitIds, type Herd } from '@rabbitry/core/model'
 import type { store as database, Identity } from '@rabbitry/db'
 import type { googleLogin } from './google.js'
 
@@ -44,6 +44,22 @@ async function readBody(req: Request) {
   } catch {
     return null
   }
+}
+
+// A submitted key can identify an existing rabbit in this account or link imported
+// rows to one another. Only the server assigns new rabbit IDs.
+function assignRabbitIds(data: Herd, previous: Herd) {
+  const existing = new Map(previous.rabbits.map((r) => [r.id, r]))
+  const ids = new Map<string, string>()
+  const rabbits = data.rabbits.map((rabbit) => {
+    const saved = existing.get(rabbit.id)
+    if (saved) return { ...rabbit, xmlId: saved.xmlId }
+    ids.set(rabbit.id, randomUUID())
+    const xmlId = data.originalXml && rabbit.id ? rabbit.xmlId || rabbit.id : undefined
+    return { ...rabbit, xmlId }
+  })
+  const herd = remapRabbitIds({ ...data, rabbits }, ids)
+  return { herd, createdRabbitId: ids.get('') }
 }
 
 export function createApp({ origin, login, store }: Config) {
@@ -118,7 +134,8 @@ export function createApp({ origin, login, store }: Config) {
       !('email' in payload) ||
       !('version' in payload) ||
       !('data' in payload) ||
-      !isHerd(payload.data) ||
+      !isHerd(payload.data, { allowDraft: true }) ||
+      ('replace' in payload && typeof payload.replace !== 'boolean') ||
       typeof payload.version !== 'number' ||
       !Number.isSafeInteger(payload.version) ||
       payload.version < 0 ||
@@ -126,12 +143,24 @@ export function createApp({ origin, login, store }: Config) {
     )
       return { status: 400, error: 'Invalid herd or version.' }
     const { email, version } = payload
-    if (
-      email !== user.email ||
-      !(await store.save(user.ownerId, version, JSON.parse(serialized).data))
-    )
-      return { status: 409, error: 'This herd changed in another tab. Reload before saving again.' }
-    return { status: 200, version: version + 1 }
+    const conflict = {
+      status: 409,
+      error: 'This herd changed in another tab. Reload before saving again.',
+    }
+    if (email !== user.email) return conflict
+    const replace = 'replace' in payload && payload.replace
+    const current = version && !replace ? await store.read(user.ownerId) : null
+    if (current && current.version !== version) return conflict
+    const previous = current?.data ?? emptyHerd()
+    if (!isHerd(previous)) throw new Error('Invalid saved herd')
+
+    const { herd, createdRabbitId } = assignRabbitIds(payload.data, previous)
+    if ('highestDeletedRabbitId' in herd) delete herd.highestDeletedRabbitId
+    const snapshot = JSON.stringify(herd)
+    if (Buffer.byteLength(snapshot) > limit)
+      return { status: 413, error: 'This file is too large for cloud storage.' }
+    if (!(await store.save(user.ownerId, version, JSON.parse(snapshot)))) return conflict
+    return { status: 200, version: version + 1, createdRabbitId }
   }
 
   async function logout(req: Request) {

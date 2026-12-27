@@ -24,7 +24,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
   const { query, limit } = list
   const rows = useMemo(() => {
     const names = new Map(herd.rabbits.map((r) => [r.id, label(r)]))
-    const name = (id: string) => names.get(id) || (id ? 'Unlinked #' + id : '')
+    const name = (id: string) => names.get(id) || (id ? 'Unlinked rabbit' : '')
     const flagged = new Set(issues.filter((i) => i.kind === kind).map((i) => i.id))
     return herd[kind]
       .map((r) => {
@@ -37,8 +37,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
         const search = [
           ...cells,
           r.notes,
-          '#' + r.id,
-          ...('sex' in r ? [r.callName, r.color, r.breeder, r.registration] : []),
+          ...('sex' in r ? [r.callName, r.color, r.breeder, r.registration] : ['#' + r.id]),
         ]
           .join(' ')
           .toLowerCase()
@@ -236,7 +235,7 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
         <div className="max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{label(r)}</h1>
           <p className="mt-1 text-sm text-neutral-500">
-            {[r.tattoo, formatGender(r.sex), r.breed, archived(r) ? 'Archived' : '', '#' + id]
+            {[r.tattoo, formatGender(r.sex), r.breed, archived(r) ? 'Archived' : '']
               .filter(Boolean)
               .join(' · ')}
           </p>

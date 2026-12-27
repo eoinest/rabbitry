@@ -1,6 +1,7 @@
 import { parseCsv, parseKinTrackCsv, emptyPoints, POINT_KEYS } from '@pedigree/iagarb'
 import {
   newAnimal,
+  remapRabbitIds,
   label,
   judgingFields,
   judgingKeys,
@@ -226,7 +227,11 @@ export function importXml(text: string): Herd {
   })
 }
 
-export function exportXml(herd: Herd): string {
+export function exportXml(data: Herd): string {
+  // Match records in the retained XML by their original CID, including after a backup restore.
+  const ids = new Map(data.rabbits.map((r) => [r.id, r.xmlId || r.id]))
+  const herd = remapRabbitIds(data, ids)
+  unique(herd.rabbits, 'rabbits')
   const root = parse(herd.originalXml || '<ExportedData><Animals/></ExportedData>')
   const animals = sync(root, 'Animals', herd.rabbits, readAnimal, writeAnimal)
   const litters = sync(root, 'Litters', herd.litters, readLitter, (r) => ({

@@ -13,11 +13,11 @@ export const loadHerd = createServerFn({ method: 'GET' }).handler(async () => {
 })
 
 export const saveHerd = createServerFn({ method: 'POST' })
-  .validator((input: { email: string; version: number; data: Herd }) => {
+  .validator((input: { email: string; version: number; data: Herd; replace?: boolean }) => {
     if (
       typeof input?.email !== 'string' ||
       !Number.isSafeInteger(input.version) ||
-      !isHerd(input.data)
+      !isHerd(input.data, { allowDraft: true })
     )
       throw new Error('Invalid herd or version.')
     return input

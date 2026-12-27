@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import { parseKinTrackCsv } from '@pedigree/iagarb'
+import { remapRabbitIds } from './model'
 import { exportCsv, exportXml, importCsv, importXml } from './exchange'
 
 const xml = `<ExportedData>
@@ -162,4 +163,29 @@ it('keeps judging information in Rabbitry XML and CSV exports', () => {
   herd.rabbits[0]!.judging = judging
   expect(importXml(exportXml(herd)).rabbits[0]?.judging).toEqual(judging)
   expect(importCsv(exportCsv(herd)).rabbits[0]?.judging).toEqual(judging)
+})
+
+it('uses source CIDs for XML after remapping rabbit, litter and wool links', () => {
+  const source = xml.replace('<CID>0</CID>', '<CID>9</CID>')
+  const herd = importXml(source)
+  for (const r of herd.rabbits) r.xmlId = r.id
+  const saved = remapRabbitIds(
+    herd,
+    new Map([
+      ['8', 'new-doe'],
+      ['9', 'new-buck'],
+    ]),
+  )
+  expect(saved.rabbits[0].sireId).toBe('new-buck')
+  expect(saved.litters[0].damId).toBe('new-doe')
+  expect(saved.wool.map((w) => w.rabbitId)).toEqual(['-8', 'new-buck'])
+  expect(exportXml(saved)).toBe(source)
+  saved.rabbits[0].name = 'Fern'
+  saved.wool[0].rabbitId = 'new-doe'
+  const edited = exportXml(saved)
+  expect(edited).toContain('<Custom><Info>preserved</Info></Custom>')
+  expect(edited).not.toContain('new-')
+  const result = importXml(edited)
+  expect(result.rabbits[0]).toMatchObject({ id: '8', name: 'Fern', sireId: '9' })
+  expect(result.wool[0].rabbitId).toBe('8')
 })

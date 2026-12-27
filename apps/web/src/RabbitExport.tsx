@@ -80,8 +80,7 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
       // The user may already have returned to the export options while the QR library loaded.
       setQr((current) => current && { png })
     } catch {
-      const message =
-        'Could not create the QR code. Try again or check the length of the rabbit ID.'
+      const message = 'Could not create the QR code. Try again.'
       setQr((current) => current && { error: message })
     }
   }

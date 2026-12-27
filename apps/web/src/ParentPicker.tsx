@@ -10,8 +10,23 @@ type Props = {
   onChange: (id: string, name: string) => void
 }
 
-function description(rabbit: Animal) {
-  return [rabbit.name, rabbit.tattoo, '#' + rabbit.id].filter(Boolean).join(' · ')
+// Datalist values must stay distinct even for rabbits sharing a name and tattoo.
+export function rabbitDescriptions(rabbits: Animal[]) {
+  const used = new Map<string, number>()
+  return new Map(
+    rabbits.map((rabbit) => {
+      const base = [rabbit.name, rabbit.tattoo].filter(Boolean).join(' · ') || label(rabbit)
+      let text = base
+      if (used.has(text))
+        text = [base, rabbit.dob, rabbit.color, rabbit.breed].filter(Boolean).join(' · ')
+      const detail = text
+      let suffix = used.get(detail) ?? 1
+      while (used.has(text)) text = detail + ' (' + ++suffix + ')'
+      used.set(detail, suffix)
+      used.set(text, used.get(text) ?? 1)
+      return [rabbit.id, text]
+    }),
+  )
 }
 
 function reveal(element: HTMLElement | null) {
@@ -27,10 +42,10 @@ export function ParentPicker({ role, rabbits, id, name, onChange }: Props) {
     () => [...rabbits].sort((a, b) => label(a).localeCompare(label(b), 'en')),
     [rabbits],
   )
-  const selected = id && rabbits.find((r) => r.id === id)
+  const descriptions = useMemo(() => rabbitDescriptions(rabbits), [rabbits])
   const query = menu === 'filtered' ? name.trim().toLowerCase() : ''
   const matches = query
-    ? sorted.filter((r) => description(r).toLowerCase().includes(query))
+    ? sorted.filter((r) => descriptions.get(r.id)!.toLowerCase().includes(query))
     : sorted
   const expanded = menu !== null && matches.length > 0
 
@@ -60,7 +75,7 @@ export function ParentPicker({ role, rabbits, id, name, onChange }: Props) {
           autoComplete="off"
           placeholder={rabbits.length ? 'Search or type a name' : 'Type a name'}
           className="h-11 w-full min-w-0 rounded-md bg-neutral-50 pr-11 pl-3 text-base outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-700 sm:h-10 sm:text-sm"
-          value={selected ? description(selected) : id ? 'Unlinked #' + id : name}
+          value={id ? (descriptions.get(id) ?? 'Unlinked rabbit') : name}
           onFocus={(event) => {
             event.currentTarget.select()
             setMenu('all')
@@ -133,12 +148,8 @@ export function ParentPicker({ role, rabbits, id, name, onChange }: Props) {
               onClick={() => choose(rabbit)}
             >
               <div>
-                <div className="font-medium">{label(rabbit)}</div>
-                <div className="text-xs text-neutral-500">
-                  {[rabbit.name && rabbit.tattoo, '#' + rabbit.id, archived(rabbit) && 'Archived']
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
+                <div className="font-medium">{descriptions.get(rabbit.id)}</div>
+                {archived(rabbit) && <div className="text-xs text-neutral-500">Archived</div>}
               </div>
               {id === rabbit.id && <Check size={16} className="shrink-0" />}
             </li>

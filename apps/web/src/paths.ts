@@ -1,4 +1,4 @@
-import { redirect } from '@tanstack/react-router'
+import { notFound } from '@tanstack/react-router'
 import type { Kind } from '@rabbitry/core/model'
 
 export const lists = { rabbits: '/rabbits', litters: '/litters', wool: '/wool' } as const
@@ -12,7 +12,7 @@ const editPaths = {
   wool: '/wool/$id/edit',
 } as const
 
-// Imported IDs may be reserved path segments. Router handles URL encoding.
+// Imported litter and wool IDs may be reserved path segments. Router handles URL encoding.
 function recordSegment(id: string) {
   return ['new', '.', '..'].includes(id) || id.startsWith('~') ? '~' + id : id
 }
@@ -24,25 +24,16 @@ const rabbitViews = {
 
 export function rabbitTarget(
   userId: string,
-  id: string,
+  rabbitId: string,
   view: keyof typeof rabbitViews = 'detail',
 ) {
-  return { to: rabbitViews[view], params: { userId, rabbitId: recordSegment(id) } }
+  return { to: rabbitViews[view], params: { userId, rabbitId } }
 }
 
-// Unscoped bookmarks need the signed-in account. Label URLs already identify the owner.
-export function redirectRabbit(
-  userId: string | undefined,
-  segment: string,
-  view: keyof typeof rabbitViews,
-) {
-  if (!userId) return
-  throw redirect({
-    ...rabbitTarget(userId, recordId(segment), view),
-    search: true,
-    replace: true,
-    headers: { 'Cache-Control': 'private, no-store' },
-  })
+const rabbitUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
+
+export function validateRabbitPath({ userId, rabbitId }: { userId: string; rabbitId: string }) {
+  if (!/^[a-f0-9]{32}$/.test(userId) || !rabbitUuid.test(rabbitId)) throw notFound()
 }
 
 export function recordTarget(kind: Kind, id: string, userId: string) {

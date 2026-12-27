@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import jsQR from 'jsqr'
-import { importTestHerd } from './importTestHerd'
+import { importTestHerd, rabbitPath } from './importTestHerd'
 
 test('a cage label opens the matching private rabbit after sign-in on another device', async ({
   page,
@@ -15,8 +15,11 @@ test('a cage label opens the matching private rabbit after sign-in on another de
   await importTestHerd(page)
   await page.getByLabel('Search records').fill('FL05')
   await page.getByRole('link', { name: /Poppy/ }).click()
-  await expect(page).toHaveURL(/\/[a-f0-9]{32}\/5\?q=FL05$/)
+  await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
+  await expect(page).toHaveURL(/\?q=FL05$/)
   const { origin, pathname } = new URL(page.url())
+  expect(pathname).toMatch(rabbitPath)
+  const maple = await page.getByRole('link', { name: 'Maple' }).getAttribute('href')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
   await page.getByRole('button', { name: 'QR code' }).click()
   const dialog = page.getByRole('dialog', { name: 'QR code for Poppy' })
@@ -61,12 +64,12 @@ test('a cage label opens the matching private rabbit after sign-in on another de
     )
     await phone.getByRole('button', { name: 'Close' }).tap()
     await phone.getByRole('link', { name: 'Maple' }).tap()
-    await expect(phone).toHaveURL(code!.data.replace(/5$/, '3'))
+    await expect(phone).toHaveURL(origin + new URL(maple!, origin).pathname)
   } finally {
     await phone.close()
   }
 
-  await page.goto('/rabbits/5')
+  await page.goto(code!.data)
   await expect(page).toHaveURL(code!.data)
   await page.getByRole('link', { name: 'Edit' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Buttercup')
@@ -76,7 +79,7 @@ test('a cage label opens the matching private rabbit after sign-in on another de
   await expect(page.getByRole('heading', { name: 'Buttercup' })).toBeVisible()
 })
 
-test('imported rabbit IDs stay in one path segment through sign-in', async ({ page }) => {
+test('imported keys stay out of rabbit URLs and labels through sign-in', async ({ page }) => {
   test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
   await page.setExtraHTTPHeaders({ 'x-test-account': randomUUID() })
   await page.goto('/api/login')
@@ -93,7 +96,9 @@ test('imported rabbit IDs stay in one path segment through sign-in', async ({ pa
   await expect(page.getByRole('heading', { name: 'Indigo' })).toBeVisible()
   const url = new URL(page.url())
   expect(url.pathname.split('/')).toHaveLength(3)
-  expect(decodeURIComponent(url.pathname.split('/')[2])).toBe('A/B #7')
+  expect(url.pathname).toMatch(rabbitPath)
+  await expect(page.getByRole('main')).not.toContainText('A/B #7')
+  await expect(page.getByRole('main')).not.toContainText(url.pathname.split('/')[2])
   await page.context().clearCookies()
   await page.goto(url.href)
   await expect(page).toHaveURL(url.href)

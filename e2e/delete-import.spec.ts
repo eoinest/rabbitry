@@ -1,6 +1,42 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 import { signIn } from './signIn'
-import { importTestHerd } from './importTestHerd'
+import { importTestHerd, rabbitPath } from './importTestHerd'
+
+test('restoring the current backup assigns fresh UUIDs and reconnects the pedigree', async ({
+  page,
+}) => {
+  await signIn(page)
+  await importTestHerd(page)
+  const poppy = page.getByRole('link', { name: /Poppy/ })
+  const original = await poppy.getAttribute('href')
+  expect(original).toMatch(rabbitPath)
+  const account = page.getByRole('button', { name: 'Account' })
+  await account.click()
+  await page.getByRole('link', { name: 'Export database' }).click()
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Full backup/ }).click()
+  const backup = await downloading
+  await account.click()
+  await page.getByRole('link', { name: 'Import database' }).click()
+  const main = page.getByRole('main')
+  await main.locator('input[type=file]:enabled').setInputFiles({
+    name: backup.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: await readFile(await backup.path()),
+  })
+  await expect(main.getByRole('heading', { name: 'Review import' })).toBeVisible()
+  await expect(main).not.toContainText(original!.split('/')[2])
+  await main.getByRole('button', { name: 'Replace herd' }).click()
+  await expect(poppy).toHaveAttribute('href', rabbitPath)
+  expect(await poppy.getAttribute('href')).not.toBe(original)
+  await poppy.click()
+  await expect(page.getByRole('link', { name: 'Maple' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Ash' })).toBeVisible()
+  await page.goto(original!)
+  await expect(page.getByText(/Record not found/)).toBeVisible()
+})
 
 test('import is a private page that validates files before saving', async ({ page }) => {
   await signIn(page)

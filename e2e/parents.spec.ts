@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { importTestHerd } from './importTestHerd'
+import { importTestHerd, rabbitPath } from './importTestHerd'
 import { signIn, waitForAccount } from './signIn'
 
 test('choose a parent by tattoo or enter text, then replace and clear the values', async ({
@@ -14,7 +14,7 @@ test('choose a parent by tattoo or enter text, then replace and clear the values
   const save = page.getByRole('button', { name: 'Save' })
   const edit = page.getByRole('link', { name: 'Edit' })
   await sire.fill('fl04')
-  await expect(page.getByRole('option', { name: /Ash.*FL04.*#4/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /^Ash · FL04$/ })).toBeVisible()
   await sire.press('ArrowDown')
   await sire.press('Enter')
   await expect(sire).toHaveValue(/Ash/)
@@ -25,10 +25,7 @@ test('choose a parent by tattoo or enter text, then replace and clear the values
   await page.reload()
   await waitForAccount(page)
   const parents = page.locator('dl')
-  await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute(
-    'href',
-    /^\/[a-f0-9]{32}\/4$/,
-  )
+  await expect(parents.getByRole('link', { name: 'Ash' })).toHaveAttribute('href', rabbitPath)
   await expect(parents).toContainText("Hill Farm's Doe (unregistered)")
 
   await edit.click()

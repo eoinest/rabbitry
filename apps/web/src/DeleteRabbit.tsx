@@ -23,9 +23,6 @@ export function removeRabbit(herd: Herd, id: string): Herd {
     litters: herd.litters.map(unlink),
     wool: herd.wool.map((w) => (w.rabbitId === id ? { ...w, rabbitId: '' } : w)),
   }
-  // A printed cage label may outlive the record. Reserve its number for future additions.
-  if (Number.isSafeInteger(+id) && +id > (herd.highestDeletedRabbitId ?? 0))
-    next.highestDeletedRabbitId = +id
   // Rebuild the retained source too, so a JSON backup cannot resurrect the removed record.
   if (herd.originalXml) next.originalXml = exportXml(next)
   return next
@@ -73,7 +70,7 @@ export function DeleteRabbit({
           Delete {label(rabbit)}?
         </h2>
         <p className="mt-3 text-sm text-neutral-600">
-          This permanently deletes rabbit #{id}
+          This permanently deletes {label(rabbit)}
           {rabbit.tattoo && rabbit.tattoo !== label(rabbit) ? ' · ' + rabbit.tattoo : ''} from this
           herd.
         </p>
