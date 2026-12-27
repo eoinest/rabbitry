@@ -26,10 +26,11 @@ export async function profilePicture(
 export function googleLogin(origin: string, clientId: string, secret: string) {
   const client = new OAuth2Client(clientId, secret, origin + '/api/callback')
   return {
-    async begin(state: string) {
+    async begin(state: string, photoOwner?: string) {
       const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync()
       const url = client.generateAuthUrl({
         scope: ['openid', 'email', 'profile'],
+        ...(photoOwner && { prompt: 'none', login_hint: photoOwner }),
         state,
         code_challenge: codeChallenge,
         code_challenge_method: CodeChallengeMethod.S256,

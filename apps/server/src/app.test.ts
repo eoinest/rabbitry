@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import type { Identity, store } from '@rabbitry/db'
 import { createApp } from './app'
@@ -23,6 +24,7 @@ const login = {
   },
   async finish(code: string, verifier: string) {
     assert.equal(verifier, 'proof')
+    if (code === 'wrong-account') return { ...user, ownerId: 'other' }
     if (code !== 'test-code') throw new Error('Bad code')
     return user
   },
@@ -34,6 +36,11 @@ function start(configured = true) {
   const mock: typeof store = {
     async signIn(key, identity) {
       sessions.set(key, identity)
+    },
+    async setPicture(key, ownerId, picture) {
+      const current = sessions.get(key)
+      assert.equal(current?.ownerId, ownerId)
+      if (current) sessions.set(key, { ...current, picture })
     },
     async session(key) {
       return sessions.get(key) ?? null
@@ -56,7 +63,9 @@ function start(configured = true) {
   return {
     api: (path: string, init: RequestInit = {}) =>
       app.api(new Request(origin + '/api/' + path, init)),
-    initial: (cookie = '') => app.initial(new Request(origin, { headers: { cookie } })),
+    initial: (cookie = '', headers = {}) =>
+      app.initial(new Request(origin, { headers: { cookie, ...headers } })),
+    sessions,
   }
 }
 
@@ -69,6 +78,38 @@ test('missing sign-in configuration never grants server access', async () => {
   assert.equal((await api('login')).status, 503)
   const headers = { origin, 'content-type': 'application/json' }
   assert.equal((await api('herd', { method: 'PUT', headers, body: '{}' })).status, 401)
+})
+
+test('photo refresh preserves the session and only accepts the matching verified account', async () => {
+  const document = { 'sec-fetch-dest': 'document' }
+  for (const result of [
+    'error=login_required',
+    'code=invalid',
+    'code=wrong-account',
+    'code=test-code',
+  ]) {
+    const { api, initial, sessions } = start()
+    const key = createHash('sha256').update('old-session').digest('hex')
+    const session = '__Host-rabbitry-session=old-session'
+    sessions.set(key, { ...user, picture: null })
+    assert.equal((await initial(session)).photoRedirect, undefined)
+    const { photoRedirect } = await initial(session, document)
+    assert.ok(photoRedirect)
+    const state = new URL(photoRedirect.href).searchParams.get('state')
+    const cookies = photoRedirect.headers.getSetCookie().map((c) => c.split(';')[0])
+    const headers = { cookie: [session, ...cookies].join('; ') }
+    assert.equal((await api('callback?state=photo.wrong&code=test-code', { headers })).status, 400)
+    const response = await api('callback?state=' + state + '&' + result, { headers })
+    assert.equal(response.status, 302)
+    assert.equal(response.headers.get('location'), '/')
+    assert.doesNotMatch(response.headers.get('set-cookie')!, /rabbitry-session/)
+    assert.equal(sessions.size, 1)
+    const picture = result === 'code=test-code' ? user.picture : null
+    assert.deepEqual(sessions.get(key), { ...user, picture })
+    const next = await initial(headers.cookie, document)
+    assert.equal(next.photoRedirect, undefined)
+    assert.equal(next.session?.user?.picture, picture)
+  }
 })
 
 test('Google handshake, session ownership, conflict checks and logout', async () => {

@@ -70,6 +70,32 @@ export function createApp({ origin, login, store }: Config) {
   async function initial(req: Request) {
     const user = await identity(req)
     if (!user) return { session: session(null), snapshot: null }
+    // Sessions created before photos were stored have no Google access token.
+    // Try once on a full navigation, never while revalidating an open editor.
+    if (
+      login &&
+      !user.picture &&
+      !get(req, 'photo-checked') &&
+      req.method === 'GET' &&
+      req.headers.get('sec-fetch-dest') === 'document'
+    ) {
+      const { pathname, search } = new URL(req.url)
+      const target = returnPath(pathname + search)
+      if (target === pathname + search) {
+        const state = 'photo.' + random()
+        const { url, codeVerifier } = await login.begin(state, user.ownerId)
+        const headers = new Headers({
+          'Cache-Control': 'private, no-store',
+          'Referrer-Policy': 'no-referrer',
+        })
+        headers.append('Set-Cookie', cookie('photo-checked', '1', lifetime))
+        headers.append(
+          'Set-Cookie',
+          cookie('photo-oauth', [state, codeVerifier, target].join(':'), 600),
+        )
+        return { photoRedirect: { href: url, headers } }
+      }
+    }
     const herd = await store.read(user.ownerId)
     const data = herd?.data ?? emptyHerd()
     if (!isHerd(data)) throw new Error('Invalid saved herd')
@@ -171,14 +197,34 @@ export function createApp({ origin, login, store }: Config) {
       return redirect(url)
     }
     if (pathname === '/api/callback' && method === 'GET') {
-      const [state, verifier, ...target] = (get(req, 'oauth') || '').split(':')
-      headers.append('Set-Cookie', cookie('oauth', '', 0))
-      const code = searchParams.get('code')
-      if (!login || !state || !verifier || searchParams.get('state') !== state || !code)
+      const photoCheck = searchParams.get('state')?.startsWith('photo.')
+      const key = photoCheck ? 'photo-oauth' : 'oauth'
+      const [state, verifier, ...target] = (get(req, key) || '').split(':')
+      const code = searchParams.get('code') || ''
+      if (
+        !login ||
+        !state ||
+        !verifier ||
+        searchParams.get('state') !== state ||
+        (!photoCheck && !code)
+      )
         return new Response('Sign-in stopped. Return to Rabbitry and try again.', {
           status: 400,
           headers,
         })
+      headers.append('Set-Cookie', cookie(key, '', 0))
+      const destination = returnPath(target.join(':'))
+      if (photoCheck) {
+        // A silent check must never sign in, switch accounts or extend the session.
+        const token = get(req, 'session')
+        const user = await identity(req)
+        if (code && token && user && !user.picture) {
+          const profile = await login.finish(code, verifier).catch(() => null)
+          if (profile?.ownerId === user.ownerId && profile.picture)
+            await store.setPicture(digest(token), user.ownerId, profile.picture)
+        }
+        return redirect(destination)
+      }
       let user: Identity
       try {
         user = await login.finish(code, verifier)
@@ -190,8 +236,9 @@ export function createApp({ origin, login, store }: Config) {
       }
       const token = random()
       await store.signIn(digest(token), user, new Date(Date.now() + lifetime * 1000))
+      if (!user.picture) headers.append('Set-Cookie', cookie('photo-checked', '1', lifetime))
       headers.append('Set-Cookie', cookie('session', token, lifetime))
-      return redirect(returnPath(target.join(':')))
+      return redirect(destination)
     }
     if (pathname === '/api/logout' && method === 'POST') {
       headers.append('Set-Cookie', await logout(req))

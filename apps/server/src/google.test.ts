@@ -4,6 +4,18 @@ import { googleLogin, profilePicture } from './google'
 
 const picture = 'https://lh3.googleusercontent.com/a/sample=s96-c'
 
+test('only a photo refresh requests silent authorization for the current Google subject', async () => {
+  const login = googleLogin('https://example.org', 'test', 'secret')
+  const normal = new URL((await login.begin('state')).url).searchParams
+  assert.equal(normal.has('prompt'), false)
+  assert.equal(normal.has('login_hint'), false)
+  const refresh = new URL((await login.begin('photo.state', 'subject')).url).searchParams
+  assert.equal(refresh.get('prompt'), 'none')
+  assert.equal(refresh.get('login_hint'), 'subject')
+  assert.equal(refresh.get('scope'), normal.get('scope'))
+  assert.equal(refresh.get('code_challenge_method'), 'S256')
+})
+
 test('sign-in checks UserInfo only for missing photos and requires the same subject', async (t) => {
   const user = { sub: 'sample' }
   const request = t.mock.method(globalThis, 'fetch', async () =>

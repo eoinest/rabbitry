@@ -20,6 +20,13 @@ export const store = {
     })
   },
 
+  async setPicture(tokenHash: string, ownerId: string, picture: string) {
+    await client.session.updateMany({
+      where: { tokenHash, ownerId, picture: null, expiresAt: { gt: new Date() } },
+      data: { picture },
+    })
+  },
+
   async signOut(tokenHash: string) {
     await client.session.deleteMany({ where: { tokenHash } })
   },

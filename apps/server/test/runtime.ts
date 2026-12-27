@@ -12,8 +12,15 @@ export function runtime(request: Request) {
   return createApp({
     origin,
     login: {
-      async begin(state) {
-        return { url: origin + '/api/callback?code=test&state=' + state, codeVerifier: 'proof' }
+      async begin(state, photoOwner) {
+        const result =
+          photoOwner && request.headers.has('x-test-deny-photo')
+            ? 'error=login_required'
+            : 'code=test'
+        return {
+          url: origin + '/api/callback?' + result + '&state=' + state,
+          codeVerifier: 'proof',
+        }
       },
       async finish() {
         return {
@@ -36,7 +43,14 @@ export function runtime(request: Request) {
     },
     store: {
       async signIn(key, user) {
-        sessions.set(key, user)
+        sessions.set(
+          key,
+          request.headers.has('x-test-legacy-session') ? { ...user, picture: null } : user,
+        )
+      },
+      async setPicture(key, ownerId, picture) {
+        const user = sessions.get(key)
+        if (user?.ownerId === ownerId && !user.picture) sessions.set(key, { ...user, picture })
       },
       async session(key) {
         return sessions.get(key) ?? null

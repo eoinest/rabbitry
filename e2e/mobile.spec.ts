@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 import { signIn } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
@@ -50,6 +51,44 @@ test('the account photo fits in the header and falls back to an initial', async 
   } finally {
     await cold.close()
   }
+})
+
+test('a session from before photo support recovers on a document load just once', async ({
+  page,
+}) => {
+  test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
+  await page.setExtraHTTPHeaders({ 'x-test-account': randomUUID(), 'x-test-legacy-session': '1' })
+  const callbacks: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/callback?')) callbacks.push(request.url())
+  })
+  const target = '/rabbits?q=Fern'
+  const response = await page.goto('/api/login?' + new URLSearchParams({ returnTo: target }))
+  await expect(page).toHaveURL(target)
+  expect(await response?.text()).toContain('/rabbit.svg?avatar=sample')
+  const header = page.getByRole('img', { name: 'Sample' }).locator('img')
+  await expect(header).toHaveAttribute('src', '/rabbit.svg?avatar=sample')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await expect(page.getByRole('dialog', { name: 'Account' }).locator('img')).toBeVisible()
+  await page.reload()
+  await expect(header).toHaveAttribute('src', '/rabbit.svg?avatar=sample')
+  expect(callbacks).toHaveLength(2)
+})
+
+test('a declined silent refresh keeps the account usable without a redirect loop', async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ 'x-test-legacy-session': '1', 'x-test-deny-photo': '1' })
+  let attempts = 0
+  page.on('request', (request) => {
+    if (request.url().includes('/api/callback?error=login_required')) attempts++
+  })
+  await signIn(page)
+  const avatar = page.getByRole('img', { name: 'Sample' })
+  await expect(avatar).toHaveText('S')
+  await page.reload()
+  await expect(avatar).toHaveText('S')
+  expect(attempts).toBe(1)
 })
 
 test('blocked Google photos recover in the header and account menu', async ({ page }) => {

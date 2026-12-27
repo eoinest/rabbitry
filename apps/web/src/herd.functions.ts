@@ -1,12 +1,15 @@
 import { createServerFn } from '@tanstack/react-start'
+import { redirect } from '@tanstack/react-router'
 import { appendResponseHeader, getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { runtime } from './runtime.server'
 import { isHerd, type Herd } from '@rabbitry/core/model'
 
-export const loadHerd = createServerFn({ method: 'GET' }).handler(() => {
+export const loadHerd = createServerFn({ method: 'GET' }).handler(async () => {
   setResponseHeader('Cache-Control', 'private, no-store')
   const request = getRequest()
-  return runtime(request).initial(request)
+  const result = await runtime(request).initial(request)
+  if (result.photoRedirect) throw redirect(result.photoRedirect)
+  return result
 })
 
 export const saveHerd = createServerFn({ method: 'POST' })
