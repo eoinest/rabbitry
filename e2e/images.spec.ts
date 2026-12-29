@@ -19,6 +19,20 @@ async function choose(page: Page, action: string, count = 1) {
 
 test.use({ viewport: { width: 320, height: 740 }, hasTouch: true, isMobile: true })
 
+test('Add photos aligns with the right edge of Export on phones and desktops', async ({ page }) => {
+  await signIn(page)
+  await importTestHerd(page)
+  await page.getByRole('link', { name: /Poppy/ }).tap()
+  const rightEdge = (name: string) =>
+    page
+      .getByRole('button', { name, exact: true })
+      .evaluate((button) => button.getBoundingClientRect().right)
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 740 })
+    expect(await rightEdge('Add photos')).toBe(await rightEdge('Export'))
+  }
+})
+
 test('upload, replace and remove a herd logo before creating any records', async ({ page }) => {
   await signIn(page)
   await page.goto('/settings')

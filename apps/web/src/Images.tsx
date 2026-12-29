@@ -134,7 +134,7 @@ export function Images({ rabbitId = null }: { rabbitId?: string | null }) {
             {(logo || remaining > 0) && (
               <button
                 type="button"
-                className="soft -mr-3 ml-auto"
+                className={logo ? 'soft -mr-3 ml-auto' : 'soft ml-auto'}
                 disabled={disabled}
                 onClick={() => file.current?.click()}
               >
