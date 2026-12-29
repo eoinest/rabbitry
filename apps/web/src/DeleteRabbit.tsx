@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useRegister } from './Register'
 import { exportXml } from '@rabbitry/core/exchange'
 import { label, type Animal, type Herd, type Litter } from '@rabbitry/core/model'
 
@@ -43,6 +44,7 @@ export function DeleteRabbit({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const { id } = rabbit
+  const { images } = useRegister()
   const parent = (r: Animal | Litter) => r.damId === id || r.sireId === id
   const kids = herd.rabbits.filter((r) => r.id !== id && parent(r)).length
   const litters = herd.litters.filter(parent).length
@@ -72,7 +74,7 @@ export function DeleteRabbit({
         <p className="mt-3 text-sm text-neutral-600">
           This permanently deletes {label(rabbit)}
           {rabbit.tattoo && rabbit.tattoo !== label(rabbit) ? ' · ' + rabbit.tattoo : ''} from this
-          herd.
+          herd{images.some((image) => image.rabbitId === id) && ' and deletes its photos'}.
         </p>
         {kids + litters + wool > 0 && (
           <p className="mt-2 text-sm text-neutral-600">

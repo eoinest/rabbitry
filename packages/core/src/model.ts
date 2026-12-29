@@ -70,6 +70,9 @@ export interface Wool {
   bodyWeight: string
   notes: string
 }
+export const maxRabbitPhotos = 16
+export const maxUploadBytes = 4 * 1024 * 1024
+
 export interface Herd {
   breeders: Breeder[]
   rabbits: Animal[]

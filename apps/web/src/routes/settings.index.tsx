@@ -1,3 +1,4 @@
+import { Images } from '../Images'
 import { use } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, useHydrated, useRouter } from '@tanstack/react-router'
@@ -56,6 +57,7 @@ function GeneralPage() {
       <fieldset disabled={!hydrated || save.isPending}>
         <fieldset className={section}>
           <legend className="mb-4 text-base font-semibold">Farm</legend>
+          <Images />
           <label>
             Farm name
             <input

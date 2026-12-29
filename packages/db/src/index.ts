@@ -4,6 +4,7 @@ const client = new PrismaClient()
 
 export type Identity = Pick<Session, 'ownerId' | 'email' | 'name' | 'picture'>
 export type Snapshot = Prisma.InputJsonObject
+export type HerdImage = { id: string; rabbitId: string | null }
 
 export const store = {
   async signIn(tokenHash: string, identity: Identity, expiresAt: Date) {
@@ -34,9 +35,14 @@ export const store = {
   async read(ownerId: string) {
     // Either row can exist first. Load both with the existing account read.
     const rows = await client.$queryRaw<
-      (Omit<AccountSettings, 'ownerId'> & { version: number; data: Prisma.JsonValue })[]
+      (Omit<AccountSettings, 'ownerId'> & {
+        version: number
+        data: Prisma.JsonValue
+        images: HerdImage[]
+      })[]
     >`
       SELECT COALESCE("version", 0) AS version, "data",
+             COALESCE("images", '[]'::jsonb) AS images,
              COALESCE("imperial", false) AS "bodyImperial",
              COALESCE("woolImperial", false) AS "woolImperial",
              COALESCE("contactVersion", 0) AS "contactVersion",
@@ -50,11 +56,20 @@ export const store = {
     `
     const row = rows.at(0)
     if (!row) return null
-    const { version, data, bodyImperial, woolImperial, contactName, contactVersion, ...details } =
-      row
+    const {
+      version,
+      data,
+      images,
+      bodyImperial,
+      woolImperial,
+      contactName,
+      contactVersion,
+      ...details
+    } = row
     return {
       version,
       data,
+      images,
       imperial: { body: bodyImperial, wool: woolImperial },
       contact: contactVersion ? { name: contactName, ...details, version: contactVersion } : null,
     }
@@ -95,11 +110,18 @@ export const store = {
     return result.count === 1
   },
 
-  async save(ownerId: string, version: number, data: Snapshot) {
+  async hasImage(ownerId: string, id: string) {
+    return (
+      (await client.herd.count({ where: { ownerId, images: { array_contains: [{ id }] } } })) > 0
+    )
+  },
+
+  async save(ownerId: string, version: number, data: Snapshot | undefined, images: HerdImage[]) {
     if (version === 0) {
+      if (!data) throw new Error('Missing initial herd')
       // Only one first save may win, even if two tabs start with an empty herd.
       try {
-        await client.herd.create({ data: { ownerId, data }, select: { version: true } })
+        await client.herd.create({ data: { ownerId, data, images }, select: { version: true } })
         return true
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -110,7 +132,7 @@ export const store = {
     }
     const { count } = await client.herd.updateMany({
       where: { ownerId, version },
-      data: { data, version: { increment: 1 } },
+      data: { data, images, version: { increment: 1 } },
     })
     return count === 1
   },

@@ -12,6 +12,7 @@ model Herd {
   ownerId   String   @id
   version   Int      @default(1)
   data      Json
+  images    Json     @default("[]")
   updatedAt DateTime @updatedAt
 }
 

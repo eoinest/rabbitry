@@ -1,3 +1,4 @@
+import { Images } from './Images'
 import { Link, useHydrated, useLocation } from '@tanstack/react-router'
 import { breederTarget, createPaths, rabbitTarget, recordTarget } from './paths'
 import { useRegister } from './Register'
@@ -379,7 +380,8 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
             {i.message}
           </p>
         ))}
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-neutral-100 py-5 sm:mt-8 sm:gap-y-6 sm:py-7 text-sm">
+      <Images key={'photos-' + id} rabbitId={id} />
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-neutral-100 py-5 sm:gap-y-6 sm:py-7 text-sm">
         {Object.entries({
           Born: formatDate(r.dob) || '—',
           Color: r.color || '—',

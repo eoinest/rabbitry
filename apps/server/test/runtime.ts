@@ -1,12 +1,15 @@
 // Only loaded by the isolated Playwright dev server. A test can simulate signing into the same Google account on a second device.
 import { randomUUID } from 'node:crypto'
 import type { Identity, store } from '@rabbitry/db'
+import { testBucket } from './bucket'
 import { createApp } from '../src/app'
 
 const sessions = new Map<string, Identity>()
 const herds = new Map<string, NonNullable<Awaited<ReturnType<typeof store.read>>>>()
+const { bucket } = testBucket()
 const emptyAccount = {
   version: 0,
+  images: [],
   data: null,
   contact: null,
   imperial: { body: false, wool: false },
@@ -18,6 +21,7 @@ export function runtime(request: Request) {
   return createApp({
     origin,
     turnstile: { siteKey: 'isolated-widget', verify: async (token) => token === 'isolated-token' },
+    bucket,
     login: {
       cookieKey: 'isolated-key',
       async begin(state, photoOwner) {
@@ -79,12 +83,16 @@ export function runtime(request: Request) {
         herds.set(owner, { ...current, contact: { ...contact, version: contact.version + 1 } })
         return true
       },
-      async save(owner, version, data) {
+      async hasImage(owner, id) {
+        return !!herds.get(owner)?.images.some((image) => image.id === id)
+      },
+      async save(owner, version, data, images) {
         if ((herds.get(owner)?.version ?? 0) !== version) return false
         herds.set(owner, {
           ...(herds.get(owner) ?? emptyAccount),
           version: version + 1,
-          data: JSON.parse(JSON.stringify(data)),
+          images,
+          data: data ? JSON.parse(JSON.stringify(data)) : (herds.get(owner)?.data ?? null),
         })
         return true
       },

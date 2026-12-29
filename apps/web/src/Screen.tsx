@@ -22,6 +22,8 @@ export function Frame({
   detail?: boolean
   children: ReactNode
 }) {
+  const { images } = useRegister()
+  const logo = images.find((image) => image.rabbitId === null)
   return (
     <div className={!editing ? 'with-tabs' : ''}>
       <header className={`border-b border-neutral-100 ${editing ? 'max-sm:hidden' : ''}`}>
@@ -32,7 +34,15 @@ export function Frame({
             aria-label="RabbitTree home"
             to="/"
           >
-            <img src="/rabbit.svg" width="27" height="27" alt="" />
+            {logo ? (
+              <img
+                src={'/api/images/' + logo.id}
+                alt="Herd logo"
+                className="size-9 object-contain"
+              />
+            ) : (
+              <img src="/rabbit.svg" width="27" height="27" alt="" />
+            )}
             <span>RabbitTree</span>
           </Link>
           <nav className="record-tabs flex gap-1">

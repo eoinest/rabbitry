@@ -9,7 +9,12 @@ import { saveHerd } from './herd.functions'
 
 type User = { id: string; name: string; email: string; picture: string | null }
 
-type RegisterState = {
+type ImageState = {
+  version: number
+  images: { id: string; rabbitId: string | null }[]
+}
+
+type RegisterState = ImageState & {
   user: User
   contact: PedigreeContact
   imperial: ImperialUnits
@@ -35,7 +40,7 @@ export function Register({
   children,
 }: {
   user: User
-  snapshot: { version: number; data: Herd; imperial: ImperialUnits; contact: PedigreeContact }
+  snapshot: ImageState & { data: Herd; imperial: ImperialUnits; contact: PedigreeContact }
   children: ReactNode
 }) {
   const router = useRouter()
@@ -62,7 +67,7 @@ export function Register({
         data: { userId: user.id, email: user.email, version: snapshot.version, data, parentLinks },
       })
       if (result.status === 401) await router.invalidate({ sync: true })
-      if (result.error) throw new Error(result.error)
+      if ('error' in result) throw new Error(result.error)
       await router.invalidate({ sync: true })
       return result.createdRabbitId
     } finally {
@@ -71,7 +76,18 @@ export function Register({
   }
   return (
     <Context
-      value={{ user, contact: snapshot.contact, imperial, herd, empty, issues, busy, commit }}
+      value={{
+        user,
+        version: snapshot.version,
+        images: snapshot.images,
+        contact: snapshot.contact,
+        imperial,
+        herd,
+        empty,
+        issues,
+        busy,
+        commit,
+      }}
     >
       {children}
     </Context>

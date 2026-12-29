@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import { parse, serialize } from 'cookie'
 import {
   emptyHerd,
+  maxRabbitPhotos,
   isHerd,
   remapRabbitIds,
   linkBreeders,
@@ -12,6 +13,7 @@ import {
 } from '@rabbitry/core/model'
 import { linkOffspring } from '@rabbitry/core/parentMatches'
 import type { store as database, Identity } from '@rabbitry/db'
+import { prepareImage, type ImageBucket } from './images.js'
 import type { googleLogin } from './google.js'
 import { challenge, type Turnstile } from './turnstile.js'
 
@@ -20,6 +22,7 @@ interface Config {
   origin: string
   login: ReturnType<typeof googleLogin> | null
   store: typeof database
+  bucket?: ImageBucket | null
 }
 
 const random = () => randomBytes(32).toString('base64url')
@@ -74,7 +77,7 @@ function assignRabbitIds(data: Herd, previous: HerdData) {
   return { herd, createdRabbitId: ids.get('') }
 }
 
-export function createApp({ origin, login, store, turnstile }: Config) {
+export function createApp({ origin, login, store, turnstile, bucket }: Config) {
   const signLogin = (key: string, proof: string) =>
     createHmac('sha256', key)
       .update(`rabbitry:login:${origin}:${turnstile?.siteKey}:${proof}`)
@@ -137,6 +140,7 @@ export function createApp({ origin, login, store, turnstile }: Config) {
       snapshot: {
         version: herd?.version ?? 0,
         data: linkBreeders(data),
+        images: herd?.images ?? [],
         imperial: herd?.imperial ?? { body: false, wool: false },
         contact: herd?.contact ?? {
           farmName: '',
@@ -151,7 +155,7 @@ export function createApp({ origin, login, store, turnstile }: Config) {
     }
   }
 
-  async function settingsAccount(req: Request, userId: string) {
+  async function writeAccount(req: Request, userId: string) {
     if (req.headers.get('origin') !== origin) return { status: 403, error: 'Unexpected origin.' }
     const user = await identity(req)
     if (!user) return { status: 401, error: 'Your session expired. Sign in again.' }
@@ -161,7 +165,7 @@ export function createApp({ origin, login, store, turnstile }: Config) {
   }
 
   async function saveContact(req: Request, input: PedigreeContact & { userId: string }) {
-    const account = await settingsAccount(req, input.userId)
+    const account = await writeAccount(req, input.userId)
     if (!account.user) return { status: account.status, error: account.error }
     const saved = await store.setContact(account.user.ownerId, {
       farmName: input.farmName.trim(),
@@ -186,10 +190,90 @@ export function createApp({ origin, login, store, turnstile }: Config) {
     req: Request,
     input: { userId: string; measurement: keyof ImperialUnits; imperial: boolean },
   ) {
-    const account = await settingsAccount(req, input.userId)
+    const account = await writeAccount(req, input.userId)
     if (!account.user) return { status: account.status, error: account.error }
     await store.setImperial(account.user.ownerId, input.measurement, input.imperial)
     return { status: 200, imperial: input.imperial }
+  }
+
+  const conflict = {
+    status: 409,
+    error: 'This herd changed in another tab. Reload before saving again.',
+  }
+  const imageKey = (user: Identity, id: string) => accountId(user) + '/' + id + '.webp'
+
+  async function discard(user: Identity, id: string) {
+    // A failed cleanup must never undo or report a conflict for an already committed write.
+    const key = imageKey(user, id)
+    try {
+      if (!bucket) throw new Error('Missing bucket')
+      await bucket.remove(key)
+    } catch {
+      console.error('Could not remove unused R2 object', key)
+    }
+  }
+
+  async function changeImage(
+    req: Request,
+    input: {
+      userId: string
+      version: number
+      rabbitId: string | null
+      change: File | string
+    },
+  ) {
+    const { version, rabbitId, change } = input
+    const { user, status, error } = await writeAccount(req, input.userId)
+    if (!user) return { status, error }
+    if (!bucket) return { status: 503, error: 'Image storage is unavailable.' }
+    const current = await store.read(user.ownerId)
+    if (version !== (current?.version ?? 0)) return conflict
+    const herd = current?.data ?? emptyHerd()
+    if (!isHerd(herd)) throw new Error('Invalid saved herd')
+    if (rabbitId !== null && !herd.rabbits.some((rabbit) => rabbit.id === rabbitId))
+      return { status: 404, error: 'Rabbit not found.' }
+
+    const images = current?.images ?? []
+    const existing = images.filter((image) => image.rabbitId === rabbitId)
+    const removing = typeof change === 'string'
+    const removed = removing
+      ? existing.filter((image) => image.id === change)
+      : rabbitId
+        ? []
+        : existing
+    if (removing && !removed.length) return { status: 404, error: 'Image not found.' }
+    const next = images.filter((image) => !removed.includes(image))
+    let uploaded: string | undefined
+    if (!removing) {
+      if (rabbitId && existing.length >= maxRabbitPhotos)
+        return { status: 400, error: `A rabbit can have up to ${maxRabbitPhotos} photos.` }
+      const bytes = await prepareImage(change, rabbitId === null)
+      if (!bytes) return { status: 400, error: 'Choose a valid JPEG, PNG or WebP image.' }
+      uploaded = randomUUID()
+      try {
+        await bucket.put(imageKey(user, uploaded), bytes)
+      } catch {
+        // A timed-out PUT may have reached the bucket.
+        await discard(user, uploaded)
+        return { status: 502, error: 'Could not upload the image. Try again.' }
+      }
+      next.push({ id: uploaded, rabbitId })
+    }
+
+    // A logo may be the first write, before the user has created a rabbit.
+    const initial = version === 0 ? JSON.parse(JSON.stringify(emptyHerd())) : undefined
+    try {
+      if (!(await store.save(user.ownerId, version, initial, next))) {
+        if (uploaded) await discard(user, uploaded)
+        return conflict
+      }
+    } catch (error) {
+      // A disconnected database may have committed the write. Only delete a confirmed orphan.
+      if (uploaded && !(await store.hasImage(user.ownerId, uploaded))) await discard(user, uploaded)
+      throw error
+    }
+    await Promise.all(removed.map(({ id }) => discard(user, id)))
+    return { status: 200, version: version + 1 }
   }
 
   async function save(req: Request, payload: unknown) {
@@ -215,10 +299,6 @@ export function createApp({ origin, login, store, turnstile }: Config) {
     )
       return { status: 400, error: 'Invalid herd or version.' }
     const { email, version } = payload
-    const conflict = {
-      status: 409,
-      error: 'This herd changed in another tab. Reload before saving again.',
-    }
     if ('userId' in payload && payload.userId !== accountId(user))
       return { status: 409, error: 'Your account changed. Reload before saving again.' }
     if (email !== user.email) return conflict
@@ -252,7 +332,12 @@ export function createApp({ origin, login, store, turnstile }: Config) {
     const snapshot = JSON.stringify(herd)
     if (Buffer.byteLength(snapshot) > limit)
       return { status: 413, error: 'This file is too large for cloud storage.' }
-    if (!(await store.save(user.ownerId, version, JSON.parse(snapshot)))) return conflict
+    const ids = new Set(herd.rabbits.map((rabbit) => rabbit.id))
+    const images = current?.images ?? []
+    const keep = images.filter(({ rabbitId }) => rabbitId === null || ids.has(rabbitId))
+    if (!(await store.save(user.ownerId, version, JSON.parse(snapshot), keep))) return conflict
+    const removed = images.filter(({ rabbitId }) => rabbitId !== null && !ids.has(rabbitId))
+    await Promise.all(removed.map(({ id }) => discard(user, id)))
     return { status: 200, version: version + 1, createdRabbitId }
   }
 
@@ -291,6 +376,21 @@ export function createApp({ origin, login, store, turnstile }: Config) {
       return json({ error: 'Unexpected origin.' }, 403)
 
     if (pathname === '/api/session' && method === 'GET') return json(session(await identity(req)))
+    const image = /^\/api\/images\/([a-f0-9-]{36})$/.exec(pathname)
+    if (image && method === 'GET') {
+      const user = await identity(req)
+      if (!user) return new Response(null, { status: 401, headers })
+      if (!(await store.hasImage(user.ownerId, image[1])))
+        return new Response(null, { status: 404, headers })
+      if (!bucket) return new Response(null, { status: 503, headers })
+      const file = await bucket.get(imageKey(user, image[1]))
+      if (!file.ok) return new Response(null, { status: file.status === 404 ? 404 : 502, headers })
+      headers.set('Content-Type', 'image/webp')
+      headers.set('X-Content-Type-Options', 'nosniff')
+      headers.set('Cross-Origin-Resource-Policy', 'same-origin')
+      headers.set('Cache-Control', 'private, no-store')
+      return new Response(file.body, { headers })
+    }
     if (pathname === '/api/account-photo' && method === 'GET') {
       const user = await identity(req)
       if (!user || !login) return new Response(null, { status: 401, headers })
@@ -434,5 +534,5 @@ export function createApp({ origin, login, store, turnstile }: Config) {
       )
     }
   }
-  return { api, initial, save, saveUnits, saveContact, logout }
+  return { api, initial, save, saveUnits, saveContact, changeImage, logout }
 }

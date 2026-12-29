@@ -1,3 +1,4 @@
+import { r2Bucket } from './images.js'
 import { createApp } from './app.js'
 import { googleLogin } from './google.js'
 import { turnstile } from './turnstile.js'
@@ -39,5 +40,11 @@ export function runtime(request: Request, env = process.env) {
   if (login && NODE_ENV === 'production' && !origin.startsWith('https://')) {
     throw new Error('Set APP_ORIGIN to the public HTTPS origin in production.')
   }
-  return createApp({ origin, login, store, turnstile: turnstile(origin, env) })
+  return createApp({
+    origin,
+    login,
+    store,
+    bucket: r2Bucket(env),
+    turnstile: turnstile(origin, env),
+  })
 }

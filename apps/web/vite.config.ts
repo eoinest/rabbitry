@@ -17,6 +17,7 @@ export default defineConfig(({ mode, command }) => {
       'DATABASE_URL',
       'GOOGLE_CLIENT_',
       'TURNSTILE_',
+      'R2_',
     ])
     Object.assign(process.env, env)
     tailnet = env.DEV_TAILNET_ORIGIN
@@ -24,6 +25,8 @@ export default defineConfig(({ mode, command }) => {
   const testServer = command === 'serve' && mode === 'e2e'
   return {
     envDir,
+    // Leave Sharp intact so Nitro traces the platform-specific native libraries.
+    ssr: { external: ['sharp'] },
     server: tailnet ? { host: '127.0.0.1', allowedHosts: [new URL(tailnet).hostname] } : undefined,
     resolve: {
       alias: testServer
@@ -35,6 +38,7 @@ export default defineConfig(({ mode, command }) => {
       mode !== 'test' && tanstackStart(),
       command === 'build' &&
         nitro({
+          traceDeps: ['sharp'],
           output: process.env.VERCEL ? { dir: join(envDir, '.vercel/output') } : {},
           hooks: {
             compiled({ options }) {

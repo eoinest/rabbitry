@@ -12,8 +12,10 @@
   "dependencies": {
     "@rabbitry/core": "workspace:*",
     "@rabbitry/db": "workspace:*",
+    "aws4fetch": "^1.0.20",
     "cookie": "^1.0.2",
-    "google-auth-library": "^10.5.0"
+    "google-auth-library": "^10.5.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "tsx": "^4.20.6"

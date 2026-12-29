@@ -40,6 +40,23 @@ Set the environment variables in your host's secret manager. Use your site's HTT
 
 Each account has one versioned JSON snapshot, limited to 10 MB per request. The HTTP API returns 409 for a stale write. The editor keeps the draft and displays a conflict message. The server identifies the owner from the verified Google subject. It stores hashed session tokens with a 14-day expiration. Logout revokes the session. Each save replaces the prior snapshot, so keep independent backups.
 
+## Cloudflare R2
+
+Image uploads require a private [R2 Standard bucket](https://developers.cloudflare.com/r2/get-started/) with automatic location and a [bucket-scoped Object Read & Write token](https://developers.cloudflare.com/r2/api/tokens/). Keep public access off. The server handles R2 requests, so browser CORS rules are unnecessary. Use separate buckets for development and production.
+
+Set these server-only values in the root `.env` for development and in the host’s environment settings for production. Restart or redeploy after changes. Use the S3 access keys from token creation.
+
+```dotenv
+R2_ACCOUNT_ID=your-cloudflare-account-id
+R2_BUCKET=rabbittree-images
+R2_ACCESS_KEY_ID=your-access-key-id
+R2_SECRET_ACCESS_KEY=your-secret-access-key
+```
+
+Apply the database migrations as usual. PostgreSQL stores the image IDs with each herd version. The app authorizes each read and streams the private WebP file from R2. Photos have a maximum long edge of 1600 pixels and logos 512 pixels. The browser resizes files over 4 MiB before upload. Account exports exclude images. Back up the bucket alongside PostgreSQL.
+
+Monitor [R2 storage and request usage](https://developers.cloudflare.com/r2/pricing/) and hosting bandwidth. A failed object deletion logs the unused key for cleanup. Check the herd’s current image IDs before deleting any unused object.
+
 ## Verification
 
 `pnpm --filter @rabbitry/server test` exercises the HTTP routes with in-memory provider and database doubles. `pnpm exec playwright test` uses an isolated widget and verifier without live credentials. For a live check, sign in with two test accounts in separate browser profiles. Save different rabbits in each, reload, and verify each account sees only its own data. Then edit in two tabs of one account and verify the second stale save fails.

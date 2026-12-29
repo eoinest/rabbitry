@@ -1,3 +1,4 @@
+import { testBucket } from '../test/bucket'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
@@ -42,6 +43,7 @@ const login = {
 
 const emptyAccount = {
   version: 0,
+  images: [],
   data: null,
   contact: null,
   imperial: { body: false, wool: false },
@@ -59,12 +61,7 @@ const defaultContact: PedigreeContact = {
 function start(configured = true, seed?: HerdData, widget = true) {
   const sessions = new Map<string, Identity>()
   let saved: Awaited<ReturnType<typeof store.read>> = seed
-    ? {
-        data: JSON.parse(JSON.stringify(seed)),
-        version: 1,
-        imperial: { body: false, wool: false },
-        contact: null,
-      }
+    ? { ...emptyAccount, data: JSON.parse(JSON.stringify(seed)), version: 1 }
     : null
   const mock: typeof store = {
     async signIn(key, identity) {
@@ -96,18 +93,24 @@ function start(configured = true, seed?: HerdData, widget = true) {
       saved = { ...(saved ?? emptyAccount), contact: { ...contact, version: contact.version + 1 } }
       return true
     },
-    async save(ownerId, current, next) {
+    async hasImage(ownerId, id) {
+      return ownerId === user.ownerId && !!saved?.images.some((image) => image.id === id)
+    },
+    async save(ownerId, current, next, images) {
       assert.equal(ownerId, user.ownerId)
       if (current !== (saved?.version ?? 0)) return false
       saved = {
         ...(saved ?? emptyAccount),
         version: current + 1,
-        data: JSON.parse(JSON.stringify(next)),
+        images,
+        data: next ? JSON.parse(JSON.stringify(next)) : saved?.data,
       }
       return true
     },
   }
+  const { bucket, files } = testBucket()
   const app = createApp({
+    bucket,
     origin,
     login: configured ? login : null,
     store: mock,
@@ -118,6 +121,9 @@ function start(configured = true, seed?: HerdData, widget = true) {
       app.api(new Request(origin + '/api/' + path, init)),
     initial: (cookie = '', headers = {}) =>
       app.initial(new Request(origin, { headers: { cookie, ...headers } })),
+    changeImage: app.changeImage,
+    bucket,
+    files,
     saveUnits: app.saveUnits,
     saveContact: app.saveContact,
     sessions,
@@ -290,7 +296,13 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
       configured: true,
       user: { id, name: user.name, email: user.email, picture: user.picture },
     },
-    snapshot: { version: 1, data, imperial: { body: false, wool: false }, contact: defaultContact },
+    snapshot: {
+      images: [],
+      version: 1,
+      data,
+      imperial: { body: false, wool: false },
+      contact: defaultContact,
+    },
   })
   assert.equal((await api('logout', { method: 'POST', headers })).status, 204)
   assert.equal((await api('account-photo', { headers })).status, 401)
@@ -393,6 +405,7 @@ test('unit changes require the original signed-in account and leave herd version
   assert.deepEqual((await initial(cookie)).snapshot, {
     version: 1,
     data,
+    images: [],
     imperial: { body: false, wool: true },
     contact: defaultContact,
   })
@@ -458,6 +471,7 @@ test('pedigree contact saves are private, versioned separately and can be cleare
   assert.deepEqual((await initial(cookie)).snapshot, {
     version: 1,
     data,
+    images: [],
     imperial: { body: false, wool: false },
     contact: { ...contact, version: 1 },
   })
@@ -469,4 +483,84 @@ test('pedigree contact saves are private, versioned separately and can be cleare
   const blank = { ...defaultContact, name: '', version: 1 }
   assert.equal((await update(id, origin, blank)).status, 200)
   assert.deepEqual((await initial(cookie)).snapshot?.contact, { ...blank, version: 2 })
+})
+
+test('image writes check account, content, capacity and version before changing the gallery', async () => {
+  const rabbit = newAnimal('first')
+  const { changeImage, sessions, initial, files, api, bucket } = start(true, {
+    ...data,
+    rabbits: [rabbit, newAnimal('second')],
+  })
+  const cookie = '__Host-rabbitry-session=test'
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  )
+  const image = new File([png], 'rabbit.png', { type: 'image/png' })
+  const request = (source = origin) =>
+    new Request(origin, { method: 'POST', headers: { cookie, origin: source } })
+  const input = { userId: id, rabbitId: rabbit.id, change: image, version: 1 }
+  assert.equal((await changeImage(request(), input)).status, 401)
+  sessions.set(createHash('sha256').update('test').digest('hex'), user)
+  assert.equal((await changeImage(request('https://other.example'), input)).status, 403)
+  assert.equal((await changeImage(request(), { ...input, userId: 'someone else' })).status, 409)
+  assert.equal((await changeImage(request(), { ...input, rabbitId: 'missing' })).status, 404)
+  for (const invalid of [
+    Buffer.from('<svg/>'),
+    png.subarray(0, 12),
+    Buffer.alloc(4 * 1024 * 1024 + 1),
+  ]) {
+    const change = new File([invalid], 'rabbit.png', { type: 'image/png' })
+    assert.equal((await changeImage(request(), { ...input, change })).status, 400)
+  }
+  assert.equal(files.size, 0)
+  for (let version = 1; version <= 15; version++) {
+    assert.equal((await changeImage(request(), { ...input, version })).status, 200)
+  }
+  const last = await Promise.all(
+    [16, 16].map((version) => changeImage(request(), { ...input, version })),
+  )
+  assert.deepEqual(last.map(({ status }) => status).sort(), [200, 409])
+  assert.equal(files.size, 16)
+  assert.equal((await changeImage(request(), { ...input, version: 17 })).status, 400)
+  const first = (await initial(cookie)).snapshot!.images[0]
+  assert.equal(
+    (await changeImage(request(), { ...input, version: 17, rabbitId: 'second', change: first.id }))
+      .status,
+    404,
+  )
+  assert.equal(
+    (await changeImage(request(), { ...input, version: 17, rabbitId: 'second' })).status,
+    200,
+  )
+  assert.equal(
+    (await changeImage(request(), { ...input, version: 18, rabbitId: null })).status,
+    200,
+  )
+  bucket.put = async () => {
+    throw new Error('Storage unavailable')
+  }
+  assert.equal(
+    (await changeImage(request(), { ...input, version: 19, rabbitId: null })).status,
+    502,
+  )
+  assert.equal(files.size, 18)
+  const { images, version } = (await initial(cookie)).snapshot!
+  assert.equal(version, 19)
+  assert.equal(images.length, 18)
+  assert.ok(images.every((image) => files.has(id + '/' + image.id + '.webp')))
+
+  const save = await api('herd', {
+    method: 'PUT',
+    headers: { cookie, origin, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      version,
+      data: { ...data, rabbits: [newAnimal('second')] },
+      email: user.email,
+      images: [],
+    }),
+  })
+  assert.equal(save.status, 200)
+  assert.equal(files.size, 2)
+  assert.deepEqual((await initial(cookie)).snapshot!.images, images.slice(16))
 })

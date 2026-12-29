@@ -18,6 +18,12 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 - Search by name or tattoo. Use **Review** to find possible duplicates, inconsistent dates, ancestry loops and unlinked wool records. RabbitTree keeps uncertain links for manual review.
 - Select your profile photo → **Import database** or choose **Import file** on the empty register. Review the file counts, then choose **Import** for an empty register or **Add to herd** to add records alongside existing ones. Importing the same file again adds copies. Breeders with the same name and address are reused.
 
+## Herd logo and rabbit photos
+
+Under **Settings → General**, select **Upload logo** to show your herd logo in the header. To add photos, open a saved rabbit and select **Add photos**. Choose one or more JPEG, PNG or WebP files, up to 16 photos per rabbit. Select a photo to enlarge it, browse the gallery or remove it. Deleting a rabbit also removes its photos.
+
+Images save immediately and are private to the signed-in account. RabbitTree stores resized copies in [Cloudflare R2](apps/server/setup.md#cloudflare-r2). Keep the originals. Database exports, including JSON backups, exclude images.
+
 ## Judging
 
 Expand **Judging** on a rabbit’s page to add or review the judge, dates, location, comments and IAGARB points. Each rabbit has one saved evaluation. The IAGARB PDF uses these saved values.

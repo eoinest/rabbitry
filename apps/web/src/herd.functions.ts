@@ -89,3 +89,28 @@ export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
   const request = getRequest()
   appendResponseHeader('Set-Cookie', await runtime(request).logout(request))
 })
+
+export const changeImage = createServerFn({ method: 'POST' })
+  .validator((form: FormData) => {
+    if (!(form instanceof FormData)) throw new Error('Invalid image request.')
+    const userId = form.get('userId')
+    const version = form.get('version')
+    const rabbitId = form.get('rabbitId')
+    const change = form.get('change')
+    if (
+      typeof userId !== 'string' ||
+      typeof version !== 'string' ||
+      !/^\d+$/.test(version) ||
+      Number(version) >= 2147483647 ||
+      (rabbitId !== null && (typeof rabbitId !== 'string' || !rabbitId)) ||
+      !change ||
+      form.getAll('change').length !== 1
+    )
+      throw new Error('Invalid image request.')
+    return { userId, version: Number(version), rabbitId, change }
+  })
+  .handler(({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store')
+    const request = getRequest()
+    return runtime(request).changeImage(request, data)
+  })

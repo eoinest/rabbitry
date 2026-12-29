@@ -146,3 +146,9 @@ html:has(.account-menu:is([open], :popover-open)) {
     }
   }
 }
+
+@media (width >= 40rem) {
+  dialog.image-viewer {
+    max-width: min(92vw, 48rem);
+  }
+}

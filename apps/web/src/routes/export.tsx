@@ -64,6 +64,9 @@ function ExportPage() {
                 </button>
               ))}
             </div>
+            <p className="mt-4 text-sm text-neutral-600">
+              Exports exclude rabbit photos and herd logos.
+            </p>
             {herd.originalXml && (
               <p className="mt-4 border-t border-neutral-100 pt-4 text-sm text-neutral-600">
                 JSON and XML files may include contacts and journal entries from the original
