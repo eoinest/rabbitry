@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { mockWidget, signIn, waitForAccount } from './signIn'
+import { signIn, waitForAccount } from './signIn'
 import { importTestHerd } from './importTestHerd'
 
 const admin = 'http://admin.localhost:5197'
@@ -41,7 +41,6 @@ test('admin can search, visit a signed-out herd, save, and exit on touch', async
     viewport: { width: 375, height: 800 },
     extraHTTPHeaders: { 'x-test-account': 'operator' },
   })
-  await mockWidget(operator)
   await operator.goto(admin + '/api/login', { waitUntil: 'commit' })
   await expect(operator.getByRole('heading', { name: /Accounts/ })).toBeVisible()
   const response = await operator.reload()

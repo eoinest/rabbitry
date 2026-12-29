@@ -153,36 +153,38 @@ test('the dedicated admin build requires its configured HTTPS admin host', async
   assert.equal(await enabled(true, site, ''), false)
 })
 
-test('admin uses admin.<domain-name> for Turnstile, Google, and write origins', async (t) => {
+test('admin opens Google directly without Turnstile and still checks the write origin', async (t) => {
   const base = 'https://example.co.uk'
   const site = 'https://admin.example.co.uk'
   const path = site + '/api/login'
-  const app = runtime(new Request(path), { ...env, NODE_ENV: 'production', APP_ORIGIN: base }, true)
-  const verify = t.mock.method(globalThis, 'fetch', async () =>
-    Response.json({ success: true, hostname: 'example.co.uk', action: 'login' }),
-  )
+  const request = new Request(path)
+  const config = {
+    ...env,
+    NODE_ENV: 'production',
+    APP_ORIGIN: base,
+    TURNSTILE_SITE_KEY: '',
+    TURNSTILE_SECRET_KEY: '',
+  }
+  const app = runtime(request, config, true)
+  const verify = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Unexpected verification')
+  })
+  assert.equal((await app.initial(request)).session?.configured, true)
   assert.equal((await app.api(new Request(path, post(base)))).status, 403)
-  assert.equal(verify.mock.callCount(), 0)
-  assert.equal((await app.api(new Request(path, post(site)))).status, 403)
-  verify.mock.mockImplementation(async () =>
-    Response.json({ success: true, hostname: 'admin.example.co.uk', action: 'login' }),
-  )
-  const login = await app.api(new Request(path, post(site)))
+  const login = await app.api(request)
   assert.equal(login.status, 303)
+  assert.equal(verify.mock.callCount(), 0)
   const callback = new URL(login.headers.get('location')!).searchParams.get('redirect_uri')
   assert.equal(callback, site + '/api/callback')
 })
 
-test('an explicit admin origin allows only the dedicated production hostname', async (t) => {
+test('an explicit admin origin allows only the dedicated production hostname', async () => {
   const base = 'https://rabbitry-five.vercel.app'
   const site = 'https://rabbitry-admin.vercel.app'
   const config = { ...env, NODE_ENV: 'production', APP_ORIGIN: base, ADMIN_ORIGIN: site }
   const path = site + '/api/login'
-  t.mock.method(globalThis, 'fetch', async () =>
-    Response.json({ success: true, hostname: new URL(site).hostname, action: 'login' }),
-  )
   const app = runtime(new Request(path), config, true)
-  const response = await app.api(new Request(path, post(site)))
+  const response = await app.api(new Request(path))
   assert.equal(response.status, 303)
   assert.equal(
     new URL(response.headers.get('location')!).searchParams.get('redirect_uri'),
@@ -200,4 +202,56 @@ test('an explicit admin origin allows only the dedicated production hostname', a
     const blocked = runtime(request, { ...config, ADMIN_ORIGIN: origin }, true)
     assert.equal((await blocked.initial(request)).session?.configured, false)
   }
+})
+
+test('shared admin login uses the registered Google callback and redirects only to the admin host', async (t) => {
+  const base = 'https://rabbitry.example'
+  const admin = 'https://rabbitry-admin.example'
+  const config = {
+    ...env,
+    NODE_ENV: 'production',
+    APP_ORIGIN: base,
+    ADMIN_ORIGIN: admin,
+    ADMIN_SERVICE_KEY: 'a'.repeat(48),
+  }
+  const endpoint = base + '/api/admin-service'
+  const send = (req: Request) => runtime(req, config).api(req)
+  const forged = new Request(endpoint, {
+    method: 'POST',
+    headers: { 'X-Admin-Action': 'initial', authorization: 'Bearer ' + 'b'.repeat(48) },
+  })
+  assert.equal((await send(forged)).status, 404)
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, endpoint)
+    assert.equal(init.redirect, 'manual')
+    return send(new Request(url, init))
+  })
+  const request = new Request(admin + '/api/login')
+  const client = runtime(
+    request,
+    { ...config, DATABASE_URL: '', GOOGLE_CLIENT_SECRET: '', GOOGLE_CLIENT_ID: '' },
+    true,
+  )
+  const session = (await client.initial(request)).session
+  assert.deepEqual(session, { admin: true, configured: true, user: null })
+  const result = await client.api(request)
+  assert.equal(result.status, 303)
+  assert.match(result.headers.get('set-cookie')!, /^__Host-rabbitry-admin-oauth=/)
+  const google = new URL(result.headers.get('location')!)
+  assert.equal(google.searchParams.get('redirect_uri'), base + '/api/callback')
+  const state = google.searchParams.get('state')!
+  assert.match(state, /^admin\./)
+  const callback = await send(
+    new Request(
+      base + '/api/callback?state=' + state + '&code=example&returnTo=https://evil.example',
+    ),
+  )
+  assert.equal(callback.status, 303)
+  assert.equal(callback.headers.get('set-cookie'), null)
+  const destination = callback.headers.get('location')!
+  assert.equal(destination, admin + '/api/callback?state=' + state + '&code=example')
+  // A relay alone never signs a browser in. It still needs the original admin cookie.
+  assert.equal((await client.api(new Request(destination))).status, 400)
+  const normal = await send(new Request(base + '/api/login'))
+  assert.match(await normal.text(), /cf-turnstile/)
 })

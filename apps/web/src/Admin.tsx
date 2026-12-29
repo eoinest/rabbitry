@@ -246,16 +246,16 @@ export function AdminDashboard({
   )
 }
 
-export function AdminVisit({ until, children }: { until: Date; children: ReactNode }) {
+export function AdminVisit({ until, children }: { until: number; children: ReactNode }) {
   const { user, busy } = useRegister()
   const change = useAccountSwitch()
   const hydrated = useHydrated()
   const expired = useSyncExternalStore(
     (notify) => {
-      const timer = window.setTimeout(notify, Math.max(0, until.getTime() - Date.now()))
+      const timer = window.setTimeout(notify, Math.max(0, until - Date.now()))
       return () => window.clearTimeout(timer)
     },
-    () => Date.now() >= until.getTime(),
+    () => Date.now() >= until,
     () => false,
   )
   if (expired)

@@ -1,3 +1,4 @@
+import { adminClient, adminService } from './adminService'
 import { testBucket } from '../test/bucket'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -571,7 +572,7 @@ test('only an approved, live admin session can enter, use, and exit an account',
       },
     },
     adminEmailHash: hash(actor.email),
-    turnstile: { siteKey: 'public', verify: async () => true },
+    turnstile: null,
     store: mock,
   })
   const request = (cookie: string, origin = adminOrigin) =>
@@ -579,9 +580,8 @@ test('only an approved, live admin session can enter, use, and exit an account',
       method: 'POST',
       headers: { cookie, origin },
     })
-  const begin = await admin.api(
-    new Request(adminOrigin + '/api/login', loginPost('verified', adminOrigin)),
-  )
+  const begin = await admin.api(new Request(adminOrigin + '/api/login'))
+  assert.equal(begin.status, 303)
   const state = new URL(begin.headers.get('location')!).searchParams.get('state')
   const oauth = begin.headers.get('set-cookie')!.split(';')[0]
   const callback = await admin.api(
@@ -630,4 +630,89 @@ test('only an approved, live admin session can enter, use, and exit an account',
   sessions.set(key, { ...actor, email: 'operator+alias@example.org' })
   assert.equal(await admin.directory(again, '', 0), null)
   assert.equal((await admin.initial(again)).session?.user, null)
+})
+
+test('the admin service checks the Google identity and shares settings, herd, and image storage', async (t) => {
+  const { mock, bucket, accounts, files, sessions } = start()
+  const site = 'https://admin.example.org'
+  const key = 's'.repeat(48)
+  const actor = { ...user, ownerId: 'operator', email: 'operator@example.org' }
+  let profile = user
+  const backend = createApp({
+    origin: site,
+    store: mock,
+    bucket,
+    turnstile: null,
+    adminEmailHash: createHash('sha256').update(actor.email).digest('hex'),
+    login: {
+      ...login,
+      async finish() {
+        return profile
+      },
+    },
+  })
+  const client = adminClient(origin, key)
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, origin + '/api/admin-service')
+    const incoming = new Request(url, init)
+    assert.doesNotMatch(incoming.headers.get('cookie') ?? '', /unrelated/)
+    return adminService(incoming, site, key, backend)
+  })
+  async function loginAs() {
+    const begin = await client.api(new Request(site + '/api/login'))
+    const cookie = begin.headers.get('set-cookie')!.split(';')[0]
+    const state = new URL(begin.headers.get('location')!).searchParams.get('state')
+    return client.api(
+      new Request(site + '/api/callback?state=' + state + '&code=test', { headers: { cookie } }),
+    )
+  }
+  const request = (cookie: string) =>
+    new Request(site, {
+      method: 'POST',
+      headers: { origin: site, cookie: cookie + '; unrelated=private' },
+    })
+  accounts.set(id, user)
+  assert.equal((await loginAs()).status, 403)
+  assert.equal(sessions.size, 0)
+  profile = actor
+  const loginResult = await loginAs()
+  const cookie = loginResult.headers
+    .getSetCookie()
+    .find((c) => c.startsWith('__Host-rabbitry-admin-session='))!
+    .split(';')[0]
+  const dashboard = request(cookie)
+  assert.equal((await client.directory(dashboard, user.email, 0))?.total, 1)
+  const visit = (await client.switchAccount(dashboard, id, true))!.split(';')[0]
+  const acting = request(visit)
+  assert.equal((await client.initial(acting)).session?.user?.id, id)
+  assert.equal(
+    (await client.save(acting, { userId: id, data, email: user.email, version: 0 })).status,
+    200,
+  )
+  assert.equal(
+    (await client.saveUnits(acting, { userId: id, measurement: 'body', imperial: true })).status,
+    200,
+  )
+  assert.equal((await client.saveContact(acting, { userId: id, ...defaultContact })).status, 200)
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  )
+  const change = new File([png], 'logo.png', { type: 'image/png' })
+  assert.equal(
+    (await client.changeImage(acting, { userId: id, rabbitId: null, version: 1, change })).status,
+    200,
+  )
+  const { snapshot } = await client.initial(acting)
+  assert.equal(snapshot?.imperial.body, true)
+  assert.equal(snapshot?.contact.version, 1)
+  const imageId = snapshot!.images[0].id
+  assert.ok(files.has(id + '/' + imageId + '.webp'))
+  const image = await client.api(
+    new Request(site + '/api/images/' + imageId, { headers: { cookie: visit } }),
+  )
+  assert.equal(image.headers.get('content-type'), 'image/webp')
+  const returned = (await client.switchAccount(acting, id, false))!.split(';')[0]
+  await client.logout(request(returned))
+  assert.equal(sessions.size, 0)
 })

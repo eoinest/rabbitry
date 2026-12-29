@@ -19,6 +19,7 @@ import { challenge, type Turnstile } from './turnstile.js'
 
 interface Config {
   adminEmailHash?: string
+  adminCallbackOrigin?: string
   turnstile: Turnstile | null
   origin: string
   login: ReturnType<typeof googleLogin> | null
@@ -78,15 +79,24 @@ function assignRabbitIds(data: Herd, previous: HerdData) {
   return { herd, createdRabbitId: ids.get('') }
 }
 
-export function createApp({ origin, login, store, turnstile, bucket, adminEmailHash }: Config) {
+export function createApp({
+  origin,
+  login,
+  store,
+  turnstile,
+  bucket,
+  adminEmailHash,
+  adminCallbackOrigin,
+}: Config) {
   const admin = adminEmailHash !== undefined
+  const loginEnabled = !!login && (admin || !!turnstile)
   const approved = (user: Identity) => digest(user.email.toLowerCase()) === adminEmailHash
   const sessionLifetime = admin ? 3600 : lifetime
   const sessionHash = (token: string) =>
     admin ? 'admin:' + digest(origin + ':' + token) : digest(token)
   const signLogin = (key: string, proof: string) =>
     createHmac('sha256', key)
-      .update(`rabbitry:login:${origin}:${turnstile?.siteKey}:${proof}`)
+      .update(`rabbitry:login:${origin}:${admin ? 'admin' : turnstile?.siteKey}:${proof}`)
       .digest()
   const secure = origin.startsWith('https://')
   const prefix = (secure ? '__Host-rabbitry-' : 'rabbitry-') + (admin ? 'admin-' : '')
@@ -107,7 +117,7 @@ export function createApp({ origin, login, store, turnstile, bucket, adminEmailH
   }
   const accountId = (user: Identity) => digest('rabbitry:user:' + user.ownerId).slice(0, 32)
   const session = (user: Identity | null) => ({
-    configured: !!login && !!turnstile,
+    configured: loginEnabled,
     ...(admin && { admin: true }),
     user: user && {
       // A stable URL identifier, never a credential or a database lookup supplied by the client.
@@ -119,11 +129,21 @@ export function createApp({ origin, login, store, turnstile, bucket, adminEmailH
   })
 
   const pageSize = 30
+  async function accounts(query: string, page: number) {
+    const result = await store.directory(query, page * pageSize, pageSize)
+    return {
+      total: result.total,
+      accounts: result.accounts.map((row) => ({
+        ...row,
+        updatedAt: row.updatedAt?.getTime() ?? null,
+      })),
+    }
+  }
   async function directory(req: Request, query: string, page: number) {
     if (!admin || req.headers.get('origin') !== origin) return null
     const auth = await principal(req)
     if (!auth || auth.access) return null
-    return store.directory(query, page * pageSize, pageSize)
+    return accounts(query, page)
   }
 
   async function switchAccount(req: Request, id: string, enter: boolean) {
@@ -148,7 +168,7 @@ export function createApp({ origin, login, store, turnstile, bucket, adminEmailH
       return {
         session: session(auth.actor),
         snapshot: null,
-        directory: await store.directory('', 0, pageSize),
+        directory: await accounts('', 0),
         pageSize,
       }
     }
@@ -186,7 +206,7 @@ export function createApp({ origin, login, store, turnstile, bucket, adminEmailH
     if (!isHerd(data)) throw new Error('Invalid saved herd')
     return {
       session: session(user),
-      ...(auth.access && { impersonatingUntil: auth.access.expiresAt }),
+      ...(auth.access && { impersonatingUntil: auth.access.expiresAt.getTime() }),
       snapshot: {
         version: herd?.version ?? 0,
         data: linkBreeders(data),
@@ -467,43 +487,59 @@ export function createApp({ origin, login, store, turnstile, bucket, adminEmailH
       return new Response(bytes, { headers })
     }
     if (pathname === '/api/login' && (method === 'GET' || method === 'POST')) {
-      if (!login || !turnstile)
+      if (!loginEnabled || !login)
         return new Response('Google sign-in is unavailable.', { status: 503, headers })
-      const page = (status: number) => {
-        headers.set('Content-Type', 'text/html; charset=utf-8')
-        // Preserve Origin on the form POST and suppress cross-origin Referer headers.
-        headers.set('Referrer-Policy', 'same-origin')
-        headers.set('X-Frame-Options', 'DENY')
-        return new Response(challenge(turnstile.siteKey, status !== 200), { status, headers })
+      if (!admin && turnstile) {
+        const page = (status: number) => {
+          headers.set('Content-Type', 'text/html; charset=utf-8')
+          // Preserve Origin on the form POST and suppress cross-origin Referer headers.
+          headers.set('Referrer-Policy', 'same-origin')
+          headers.set('X-Frame-Options', 'DENY')
+          return new Response(challenge(turnstile.siteKey, status !== 200), { status, headers })
+        }
+        if (method === 'GET') return page(200)
+        const type = req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+        if (type !== 'application/x-www-form-urlencoded') return page(415)
+        const body = await readBytes(req, 8192)
+        if (!body || body === tooLarge) return page(400)
+        const tokens = new URLSearchParams(body.toString('utf8')).getAll('cf-turnstile-response')
+        const [token] = tokens
+        if (tokens.length !== 1 || !token?.trim() || token.length > 2048) return page(400)
+        if (!(await turnstile.verify(token))) return page(403)
       }
-      if (method === 'GET') return page(200)
-      const type = req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
-      if (type !== 'application/x-www-form-urlencoded') return page(415)
-      const body = await readBytes(req, 8192)
-      if (!body || body === tooLarge) return page(400)
-      const tokens = new URLSearchParams(body.toString('utf8')).getAll('cf-turnstile-response')
-      const [token] = tokens
-      if (tokens.length !== 1 || !token?.trim() || token.length > 2048) return page(400)
-      if (!(await turnstile.verify(token))) return page(403)
-
-      const state = random()
+      const state = (admin ? 'admin.' : '') + random()
       const { url, codeVerifier } = await login.begin(state)
       const target = returnPath(searchParams.get('returnTo'))
-      // Only a verified POST may issue an interactive callback, even to clients
-      // that can supply their own cookies and initiate OAuth outside RabbitTree.
+      // The signed proof binds the flow to its site, state, PKCE verifier, and expiry.
       const proof = [Date.now() + 600_000, state, codeVerifier, target].join(':')
       const signature = signLogin(login.cookieKey, proof).toString('base64url')
       headers.append('Set-Cookie', cookie('oauth', signature + ':' + proof, 600))
       return redirect(url, 303)
     }
     if (pathname === '/api/callback' && method === 'GET') {
+      // Google returns to its registered public callback. For an admin flow, relay
+      // only the authorization response to the fixed dashboard host. The admin
+      // cookie, signed state, PKCE exchange, and allowlist are checked there.
+      const returnedState = searchParams.get('state')
+      if (
+        !admin &&
+        adminCallbackOrigin &&
+        returnedState &&
+        /^admin\.[\w-]{43}$/.test(returnedState)
+      ) {
+        const destination = new URL('/api/callback', adminCallbackOrigin)
+        destination.searchParams.set('state', returnedState)
+        const code = searchParams.get('code')
+        if (code) destination.searchParams.set('code', code)
+        return redirect(destination.href, 303)
+      }
       const photoCheck = searchParams.get('state')?.startsWith('photo.')
       if (admin && photoCheck) return new Response(null, { status: 403, headers })
       const key = photoCheck ? 'photo-oauth' : 'oauth'
       const fields = (get(req, key) || '').split(':')
       if (!photoCheck) {
         const signature = Buffer.from(fields.shift() || '', 'base64url')
-        const expected = login && turnstile && signLogin(login.cookieKey, fields.join(':'))
+        const expected = login && loginEnabled && signLogin(login.cookieKey, fields.join(':'))
         const expires = Number(fields.shift())
         if (
           !expected ||

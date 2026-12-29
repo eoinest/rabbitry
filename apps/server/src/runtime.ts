@@ -1,5 +1,6 @@
 import { r2Bucket } from './images.js'
 import { createApp } from './app.js'
+import { adminClient, adminService, servicePath } from './adminService.js'
 import { googleLogin } from './google.js'
 import { turnstile } from './turnstile.js'
 import { store } from '@rabbitry/db'
@@ -11,6 +12,7 @@ export function runtime(request: Request, env = process.env, admin = false) {
   const {
     APP_ORIGIN,
     ADMIN_ORIGIN,
+    ADMIN_SERVICE_KEY,
     DEV_TAILNET_ORIGIN,
     VERCEL_PROJECT_PRODUCTION_URL,
     DATABASE_URL,
@@ -22,19 +24,24 @@ export function runtime(request: Request, env = process.env, admin = false) {
     ? 'https://' + VERCEL_PROJECT_PRODUCTION_URL
     : 'http://localhost:5173'
   const base = new URL(APP_ORIGIN || fallback)
-  const app = admin && ADMIN_ORIGIN ? new URL(ADMIN_ORIGIN) : new URL(base.origin)
+  const dashboard = new URL(ADMIN_ORIGIN || base.origin)
   const host = request.headers.get('host') ?? new URL(request.url).host
-  // Both deployments can use the public APP_ORIGIN. Only trusted configuration
-  // determines the Google callback, Turnstile hostname, and allowed write origin.
-  const explicitAdmin = base.hostname.startsWith('admin.')
-  const configured = ADMIN_ORIGIN
-    ? ADMIN_ORIGIN === app.origin && app.host !== base.host
-    : APP_ORIGIN
-      ? APP_ORIGIN === base.origin
-      : explicitAdmin
-  if (admin && !ADMIN_ORIGIN && !explicitAdmin)
-    app.hostname = 'admin.' + base.hostname.replace(/^www\./, '')
-  let origin = app.origin
+  // Derive both trusted origins from deployment configuration, never request headers.
+  if (!ADMIN_ORIGIN && !base.hostname.startsWith('admin.'))
+    dashboard.hostname = 'admin.' + base.hostname.replace(/^www\./, '')
+  const configured =
+    dashboard.protocol === 'https:' &&
+    (ADMIN_ORIGIN
+      ? ADMIN_ORIGIN === dashboard.origin && dashboard.host !== base.host
+      : dashboard.hostname.startsWith('admin.') &&
+        (APP_ORIGIN ? APP_ORIGIN === base.origin : base.hostname.startsWith('admin.')))
+  const shared =
+    configured &&
+    base.protocol === 'https:' &&
+    dashboard.host !== base.host &&
+    ADMIN_SERVICE_KEY &&
+    ADMIN_SERVICE_KEY.length >= 32
+  let origin = admin ? dashboard.origin : base.origin
   // Match only a configured dev host. Never construct an OAuth callback from request headers.
   if (!admin && NODE_ENV === 'development' && DEV_TAILNET_ORIGIN) {
     const tailnet = new URL(DEV_TAILNET_ORIGIN)
@@ -51,24 +58,47 @@ export function runtime(request: Request, env = process.env, admin = false) {
   }
   // A preview alias, the public build, or missing configuration cannot enable admin access.
   const allowed = admin
-    ? configured &&
-      (ADMIN_ORIGIN || app.hostname.startsWith('admin.')) &&
-      app.protocol === 'https:' &&
-      host === app.host
-    : !explicitAdmin && !host.startsWith('admin.')
-  const login =
+    ? configured && host === dashboard.host
+    : !base.hostname.startsWith('admin.') && !host.startsWith('admin.') && host !== dashboard.host
+  if (admin && allowed && shared && ADMIN_SERVICE_KEY)
+    return adminClient(base.origin, ADMIN_SERVICE_KEY)
+  const google = (site: string, isAdmin: boolean) =>
     allowed && DATABASE_URL && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
-      ? googleLogin(origin, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, admin)
+      ? googleLogin(site, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, isAdmin)
       : null
+  const login = google(origin, admin)
   if (login && NODE_ENV === 'production' && !origin.startsWith('https://')) {
     throw new Error('Set APP_ORIGIN to the public HTTPS origin in production.')
   }
-  return createApp({
+  const bucket = r2Bucket(env)
+  const app = createApp({
     adminEmailHash: admin ? adminEmailHash : undefined,
+    adminCallbackOrigin: !admin && shared && host === base.host ? dashboard.origin : undefined,
     origin,
     login,
     store,
-    bucket: r2Bucket(env),
-    turnstile: turnstile(origin, env),
+    bucket,
+    turnstile: admin ? null : turnstile(origin, env),
   })
+  if (
+    !admin &&
+    shared &&
+    ADMIN_SERVICE_KEY &&
+    host === base.host &&
+    new URL(request.url).pathname === servicePath
+  ) {
+    const backend = createApp({
+      origin: dashboard.origin,
+      adminEmailHash,
+      store,
+      bucket,
+      login: google(base.origin, true),
+      turnstile: null,
+    })
+    return {
+      ...app,
+      api: (req: Request) => adminService(req, dashboard.origin, ADMIN_SERVICE_KEY, backend),
+    }
+  }
+  return app
 }
