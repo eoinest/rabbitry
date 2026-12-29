@@ -153,8 +153,7 @@ test('a second account cannot read a record by URL or change the first accountâ€
   await expect(page.getByRole('heading', { name: 'Poppy' })).toBeVisible()
   const second = await browser.newPage()
   try {
-    await second.goto(new URL('/api/login', page.url()).href)
-    await waitForAccount(second)
+    await signIn(second, new URL('/api/login', page.url()).href)
     const response = await second.request.get(page.url())
     const html = await response.text()
     expect(html).toContain('Record not found')

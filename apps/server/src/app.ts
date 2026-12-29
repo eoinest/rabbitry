@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { parse, serialize } from 'cookie'
 import {
   emptyHerd,
@@ -11,8 +11,10 @@ import {
 } from '@rabbitry/core/model'
 import type { store as database, Identity } from '@rabbitry/db'
 import type { googleLogin } from './google.js'
+import { challenge, type Turnstile } from './turnstile.js'
 
 interface Config {
+  turnstile: Turnstile | null
   origin: string
   login: ReturnType<typeof googleLogin> | null
   store: typeof database
@@ -70,7 +72,11 @@ function assignRabbitIds(data: Herd, previous: HerdData) {
   return { herd, createdRabbitId: ids.get('') }
 }
 
-export function createApp({ origin, login, store }: Config) {
+export function createApp({ origin, login, store, turnstile }: Config) {
+  const signLogin = (key: string, proof: string) =>
+    createHmac('sha256', key)
+      .update(`rabbitry:login:${origin}:${turnstile?.siteKey}:${proof}`)
+      .digest()
   const secure = origin.startsWith('https://')
   const prefix = secure ? '__Host-rabbitry-' : 'rabbitry-'
   const cookie = (key: string, value: string, maxAge: number) =>
@@ -82,7 +88,7 @@ export function createApp({ origin, login, store }: Config) {
   }
   const accountId = (user: Identity) => digest('rabbitry:user:' + user.ownerId).slice(0, 32)
   const session = (user: Identity | null) => ({
-    configured: !!login,
+    configured: !!login && !!turnstile,
     user: user && {
       // A stable URL identifier, never a credential or a database lookup supplied by the client.
       id: accountId(user),
@@ -252,9 +258,9 @@ export function createApp({ origin, login, store }: Config) {
     const { pathname, searchParams } = new URL(req.url)
     const method = req.method === 'HEAD' ? 'GET' : req.method
     const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
-    const redirect = (location: string) => {
+    const redirect = (location: string, status = 302) => {
       headers.set('Location', location)
-      return new Response(null, { status: 302, headers })
+      return new Response(null, { status, headers })
     }
     if (method !== 'GET' && req.headers.get('origin') !== origin)
       return json({ error: 'Unexpected origin.' }, 403)
@@ -279,18 +285,56 @@ export function createApp({ origin, login, store }: Config) {
       headers.set('Cache-Control', 'private, no-store')
       return new Response(bytes, { headers })
     }
-    if (pathname === '/api/login' && method === 'GET') {
-      if (!login) return new Response('Google sign-in is unavailable.', { status: 503, headers })
+    if (pathname === '/api/login' && (method === 'GET' || method === 'POST')) {
+      if (!login || !turnstile)
+        return new Response('Google sign-in is unavailable.', { status: 503, headers })
+      const page = (status: number) => {
+        headers.set('Content-Type', 'text/html; charset=utf-8')
+        // Preserve Origin on the form POST and suppress cross-origin Referer headers.
+        headers.set('Referrer-Policy', 'same-origin')
+        headers.set('X-Frame-Options', 'DENY')
+        return new Response(challenge(turnstile.siteKey, status !== 200), { status, headers })
+      }
+      if (method === 'GET') return page(200)
+      const type = req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+      if (type !== 'application/x-www-form-urlencoded') return page(415)
+      const body = await readBytes(req, 8192)
+      if (!body || body === tooLarge) return page(400)
+      const tokens = new URLSearchParams(body.toString('utf8')).getAll('cf-turnstile-response')
+      const [token] = tokens
+      if (tokens.length !== 1 || !token?.trim() || token.length > 2048) return page(400)
+      if (!(await turnstile.verify(token))) return page(403)
+
       const state = random()
       const { url, codeVerifier } = await login.begin(state)
       const target = returnPath(searchParams.get('returnTo'))
-      headers.append('Set-Cookie', cookie('oauth', [state, codeVerifier, target].join(':'), 600))
-      return redirect(url)
+      // Only a verified POST may issue an interactive callback, even to clients
+      // that can supply their own cookies and initiate OAuth outside RabbitTree.
+      const proof = [Date.now() + 600_000, state, codeVerifier, target].join(':')
+      const signature = signLogin(login.cookieKey, proof).toString('base64url')
+      headers.append('Set-Cookie', cookie('oauth', signature + ':' + proof, 600))
+      return redirect(url, 303)
     }
     if (pathname === '/api/callback' && method === 'GET') {
       const photoCheck = searchParams.get('state')?.startsWith('photo.')
       const key = photoCheck ? 'photo-oauth' : 'oauth'
-      const [state, verifier, ...target] = (get(req, key) || '').split(':')
+      const fields = (get(req, key) || '').split(':')
+      if (!photoCheck) {
+        const signature = Buffer.from(fields.shift() || '', 'base64url')
+        const expected = login && turnstile && signLogin(login.cookieKey, fields.join(':'))
+        const expires = Number(fields.shift())
+        if (
+          !expected ||
+          signature.length !== expected.length ||
+          !timingSafeEqual(signature, expected) ||
+          !(expires > Date.now())
+        )
+          return new Response('Sign-in expired. Return to RabbitTree and try again.', {
+            status: 400,
+            headers,
+          })
+      }
+      const [state, verifier, ...target] = fields
       const code = searchParams.get('code') || ''
       if (
         !login ||

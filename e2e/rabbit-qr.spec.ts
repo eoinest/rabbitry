@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { mockWidget, signIn } from './signIn'
 import jsQR from 'jsqr'
 import { importTestHerd, rabbitPath } from './importTestHerd'
 
@@ -11,7 +12,7 @@ test('a cage label opens the matching private rabbit after sign-in on another de
   test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
   const account = { 'x-test-account': randomUUID() }
   await page.setExtraHTTPHeaders(account)
-  await page.goto('/api/login')
+  await signIn(page)
   await importTestHerd(page)
   await page.getByLabel('Search records').fill('FL05')
   await page.getByRole('link', { name: /Poppy/ }).click()
@@ -51,8 +52,9 @@ test('a cage label opens the matching private rabbit after sign-in on another de
     hasTouch: true,
   })
   try {
+    await mockWidget(phone)
     const login = phone.waitForRequest((req) => new URL(req.url()).pathname === '/api/login')
-    await phone.goto(code!.data)
+    await phone.goto(code!.data, { waitUntil: 'commit' })
     expect(new URL((await login).url()).searchParams.get('returnTo')).toBe(pathname)
     await expect(phone).toHaveURL(code!.data)
     await expect(phone.getByRole('heading', { name: 'Poppy' })).toBeVisible()
@@ -82,7 +84,7 @@ test('a cage label opens the matching private rabbit after sign-in on another de
 test('imported keys stay out of rabbit URLs and labels through sign-in', async ({ page }) => {
   test.skip(!!process.env.RABBITRY_URL, 'Uses the isolated test login')
   await page.setExtraHTTPHeaders({ 'x-test-account': randomUUID() })
-  await page.goto('/api/login')
+  await signIn(page)
   await page.getByRole('link', { name: 'Import file' }).click()
   const xml =
     '<ExportedData><Animals><Record><CID>A/B #7</CID><Name>Indigo</Name></Record></Animals></ExportedData>'
@@ -100,7 +102,7 @@ test('imported keys stay out of rabbit URLs and labels through sign-in', async (
   await expect(page.getByRole('main')).not.toContainText('A/B #7')
   await expect(page.getByRole('main')).not.toContainText(url.pathname.split('/')[2])
   await page.context().clearCookies()
-  await page.goto(url.href)
+  await page.goto(url.href, { waitUntil: 'commit' })
   await expect(page).toHaveURL(url.href)
   await expect(page.getByRole('heading', { name: 'Indigo' })).toBeVisible()
 })

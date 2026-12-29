@@ -47,7 +47,7 @@ Keep the original export. XML preserves source information the editor doesn't di
 
 ## Development
 
-With Node 24, pnpm 10.33.0, PostgreSQL 17 tools and [development Google credentials](apps/server/setup.md) in place, run these commands from the repository root.
+With Node 24, pnpm 10.33.0, PostgreSQL 17 tools and [Google credentials and Turnstile test keys](apps/server/setup.md) in place, run these commands from the repository root.
 
 ```sh
 pnpm dev:setup  # Once per checkout
@@ -58,7 +58,7 @@ Setup installs dependencies, prepares the local database, generates Prisma Clien
 
 See [the TanStack Start development guide](AGENTS.md) for project conventions and installed agent skills.
 
-Configure production secrets on the host. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
+Configure [production Turnstile and Google credentials](apps/server/setup.md#production-turnstile-setup) on the host before deploying. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
 ```sh
 pnpm fmt

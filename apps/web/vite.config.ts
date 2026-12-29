@@ -16,6 +16,7 @@ export default defineConfig(({ mode, command }) => {
       'DEV_TAILNET_ORIGIN',
       'DATABASE_URL',
       'GOOGLE_CLIENT_',
+      'TURNSTILE_',
     ])
     Object.assign(process.env, env)
     tailnet = env.DEV_TAILNET_ORIGIN

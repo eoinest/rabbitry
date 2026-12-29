@@ -62,9 +62,10 @@ test('a session from before photo support recovers on a document load just once'
     if (request.url().includes('/api/callback?')) callbacks.push(request.url())
   })
   const target = '/rabbits?q=Fern'
-  const response = await page.goto('/api/login?' + new URLSearchParams({ returnTo: target }))
+  const response = page.waitForResponse((res) => res.url().endsWith(target) && res.status() === 200)
+  await signIn(page, '/api/login?' + new URLSearchParams({ returnTo: target }))
   await expect(page).toHaveURL(target)
-  expect(await response?.text()).toContain('/rabbit.svg?avatar=sample')
+  expect(await (await response).text()).toContain('/rabbit.svg?avatar=sample')
   const header = page.getByRole('img', { name: 'Sample' }).locator('img')
   await expect(header).toHaveAttribute('src', '/rabbit.svg?avatar=sample')
   await page.getByRole('button', { name: 'Account' }).click()

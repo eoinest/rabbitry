@@ -12,7 +12,9 @@ export function runtime(request: Request) {
   const account = request.headers.get('x-test-account')
   return createApp({
     origin,
+    turnstile: { siteKey: 'isolated-widget', verify: async (token) => token === 'isolated-token' },
     login: {
+      cookieKey: 'isolated-key',
       async begin(state, photoOwner) {
         const result =
           photoOwner && request.headers.has('x-test-deny-photo')

@@ -64,13 +64,11 @@ test('units are private, available before the first record and cached across nav
       data: mutation.postDataBuffer()!,
     })
     expect(await rejected.text()).toContain('Your session expired')
-    await second.goto(new URL('/api/login', settings).href)
-    await waitForAccount(second)
+    await signIn(second, new URL('/api/login', settings).href)
     await openAppearance(second)
     await expect(second.getByRole('radio', { name: /Metric/ })).toBeChecked()
     await second.setExtraHTTPHeaders({ 'x-test-account': account })
-    await second.goto(new URL('/api/login?returnTo=/settings/appearance', settings).href)
-    await waitForAccount(second)
+    await signIn(second, new URL('/api/login?returnTo=/settings/appearance', settings).href)
     await expect(second.getByRole('radio', { name: /Imperial/ })).toBeChecked()
   } finally {
     await second.close()
@@ -213,8 +211,7 @@ test('pedigree contact details survive reload, stay private and preserve a stale
   try {
     const settings = page.url()
     expect(await (await other.request.get(settings)).text()).not.toContain('17 Cove Lane')
-    await other.goto(new URL('/api/login?returnTo=/settings', settings).href)
-    await waitForAccount(other)
+    await signIn(other, new URL('/api/login?returnTo=/settings', settings).href)
     await expect(other.getByLabel('Farm address')).toHaveValue('')
     await expect(other.getByLabel('Personal address')).toHaveValue('')
     await expect(other.getByLabel('Phone number')).toHaveValue('')

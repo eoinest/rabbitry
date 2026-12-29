@@ -1,6 +1,6 @@
 # RabbitTree development
 
-With [Google credentials and PostgreSQL tools](../apps/server/setup.md) in place, run `pnpm dev:setup` once per checkout. It prepares the environment and exits without launching the app. Rerun it after dependency or database schema changes.
+With [Google credentials, Turnstile test keys and PostgreSQL tools](../apps/server/setup.md) in place, run `pnpm dev:setup` once per checkout. It prepares the environment and exits without launching the app. Rerun it after dependency or database schema changes.
 
 To start the TanStack Start server, run
 

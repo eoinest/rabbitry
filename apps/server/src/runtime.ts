@@ -1,5 +1,6 @@
 import { createApp } from './app.js'
 import { googleLogin } from './google.js'
+import { turnstile } from './turnstile.js'
 import { store } from '@rabbitry/db'
 
 export function runtime(request: Request, env = process.env) {
@@ -38,5 +39,5 @@ export function runtime(request: Request, env = process.env) {
   if (login && NODE_ENV === 'production' && !origin.startsWith('https://')) {
     throw new Error('Set APP_ORIGIN to the public HTTPS origin in production.')
   }
-  return createApp({ origin, login, store })
+  return createApp({ origin, login, store, turnstile: turnstile(origin, env) })
 }

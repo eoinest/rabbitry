@@ -15,7 +15,16 @@ const user = {
 // A printed URL must keep working across releases for the same Google subject.
 const id = '5ea837713e61d9db035105e53d5a586b'
 const data = { rabbits: [], litters: [], wool: [], breeders: [] }
+function loginPost(token = 'verified', source = origin) {
+  return {
+    method: 'POST',
+    headers: { origin: source },
+    body: new URLSearchParams({ 'cf-turnstile-response': token }),
+  }
+}
+
 const login = {
+  cookieKey: 'test-key',
   async photo(picture: string) {
     assert.equal(picture, user.picture)
     return new Response('photo', { headers: { 'Content-Type': 'image/jpeg' } })
@@ -42,7 +51,7 @@ const defaultContact: PedigreeContact = {
   version: 0,
 }
 
-function start(configured = true, seed?: HerdData) {
+function start(configured = true, seed?: HerdData, widget = true) {
   const sessions = new Map<string, Identity>()
   let saved: Awaited<ReturnType<typeof store.read>> = seed
     ? { data: JSON.parse(JSON.stringify(seed)), version: 1, imperial: false, contact: null }
@@ -87,7 +96,12 @@ function start(configured = true, seed?: HerdData) {
       return true
     },
   }
-  const app = createApp({ origin, login: configured ? login : null, store: mock })
+  const app = createApp({
+    origin,
+    login: configured ? login : null,
+    store: mock,
+    turnstile: widget ? { siteKey: 'public', verify: async (token) => token === 'verified' } : null,
+  })
   return {
     api: (path: string, init: RequestInit = {}) =>
       app.api(new Request(origin + '/api/' + path, init)),
@@ -108,6 +122,66 @@ test('missing sign-in configuration never grants server access', async () => {
   assert.equal((await api('login')).status, 503)
   const headers = { origin, 'content-type': 'application/json' }
   assert.equal((await api('herd', { method: 'PUT', headers, body: '{}' })).status, 401)
+})
+
+test('direct login only starts Google after a same-origin verified POST', async (t) => {
+  const { api, sessions } = start()
+  const begin = t.mock.method(login, 'begin')
+  for (const method of ['GET', 'HEAD']) {
+    const page = await api('login?cf-turnstile-response=verified', { method })
+    assert.equal(page.status, 200)
+    assert.equal(page.headers.get('location'), null)
+    assert.equal(page.headers.get('set-cookie'), null)
+    assert.match(page.headers.get('cache-control')!, /no-store/)
+    const html = await page.text()
+    assert.match(html, /data-sitekey="public" data-action="login"/)
+    assert.doesNotMatch(html, /test-key/)
+  }
+  const duplicate = loginPost()
+  duplicate.body.append('cf-turnstile-response', 'verified')
+  for (const init of [
+    loginPost(''),
+    loginPost('invalid'),
+    loginPost('x'.repeat(2049)),
+    loginPost('x'.repeat(9000)),
+    duplicate,
+    loginPost('verified', 'https://other.example'),
+    { ...loginPost(), headers: {} },
+    { ...loginPost(), body: new URLSearchParams() },
+    { ...loginPost(), body: 'cf-turnstile-response=verified' },
+  ]) {
+    const response = await api('login?cf-turnstile-response=verified', init)
+    assert.ok(response.status >= 400)
+    assert.equal(response.headers.get('location'), null)
+    assert.equal(response.headers.get('set-cookie'), null)
+  }
+  assert.equal(begin.mock.callCount(), 0)
+  const forged = await api('callback?state=fake&code=test-code', {
+    headers: { cookie: '__Host-rabbitry-oauth=fake:proof:/' },
+  })
+  assert.equal(forged.status, 400)
+  const valid = await api('login', loginPost())
+  assert.equal(valid.status, 303)
+  assert.equal(begin.mock.callCount(), 1)
+  const state = new URL(valid.headers.get('location')!).searchParams.get('state')
+  const cookie = valid.headers.get('set-cookie')!.split(';')[0]
+  const callback = (cookie: string) =>
+    api('callback?state=' + state + '&code=test-code', { headers: { cookie } })
+  assert.equal((await callback(cookie + 'other')).status, 400)
+  t.mock.method(Date, 'now', () => Number.MAX_SAFE_INTEGER)
+  assert.equal((await callback(cookie)).status, 400)
+  assert.equal(sessions.size, 0)
+})
+
+test('missing Turnstile configuration leaves existing sessions usable', async () => {
+  const { api, initial, sessions } = start(true, undefined, false)
+  sessions.set(createHash('sha256').update('existing').digest('hex'), user)
+  const cookie = '__Host-rabbitry-session=existing'
+  assert.equal((await initial(cookie)).session?.user?.id, id)
+  assert.equal((await api('herd', { headers: { cookie } })).status, 200)
+  assert.equal((await api('login', loginPost())).status, 503)
+  assert.equal((await api('logout', { method: 'POST', headers: { origin, cookie } })).status, 204)
+  assert.equal(sessions.size, 0)
 })
 
 test('photo refresh preserves the session and only accepts the matching verified account', async () => {
@@ -144,7 +218,7 @@ test('photo refresh preserves the session and only accepts the matching verified
 
 test('Google handshake, session ownership, conflict checks and logout', async () => {
   const { api, initial } = start()
-  const begin = await api('login')
+  const begin = await api('login', loginPost())
   const state = new URL(begin.headers.get('location')!).searchParams.get('state')
   const oauth = begin.headers.get('set-cookie')!.split(';')[0]
   const callback = (s: string, code = 'test-code') =>
@@ -215,7 +289,7 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
 test('login remembers an app destination through OAuth and rejects outside redirects', async () => {
   const { api } = start()
   async function signIn(returnTo: string) {
-    const begin = await api('login?' + new URLSearchParams({ returnTo }))
+    const begin = await api('login?' + new URLSearchParams({ returnTo }), loginPost())
     const external = new URL(begin.headers.get('location')!)
     assert.deepEqual([...external.searchParams.keys()], ['state'])
     const cookie = begin.headers.get('set-cookie')!.split(';')[0]
@@ -250,7 +324,7 @@ test('login remembers an app destination through OAuth and rejects outside redir
 test('only the server assigns rabbit IDs and legacy replacement requests are rejected', async () => {
   const migrated = newAnimal('ac32c20d-cc3c-4eb0-a8dc-dc61e9456262')
   const { api, initial } = start(true, { ...data, rabbits: [migrated] })
-  const begin = await api('login')
+  const begin = await api('login', loginPost())
   const state = new URL(begin.headers.get('location')!).searchParams.get('state')
   const done = await api('callback?code=test-code&state=' + state, {
     headers: { cookie: begin.headers.get('set-cookie')!.split(';')[0] },

@@ -26,6 +26,7 @@ export async function profilePicture(
 export function googleLogin(origin: string, clientId: string, secret: string) {
   const client = new OAuth2Client(clientId, secret, origin + '/api/callback')
   return {
+    cookieKey: secret,
     async begin(state: string, photoOwner?: string) {
       const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync()
       const url = client.generateAuthUrl({

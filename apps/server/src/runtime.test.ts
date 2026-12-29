@@ -9,17 +9,31 @@ const env = {
   APP_ORIGIN: local,
   DEV_TAILNET_ORIGIN: tailnet,
   DATABASE_URL: 'postgresql://localhost/rabbitry_dev',
+  TURNSTILE_SITE_KEY: 'public',
+  TURNSTILE_SECRET_KEY: 'private',
   GOOGLE_CLIENT_ID: 'test-client',
   GOOGLE_CLIENT_SECRET: 'test-secret',
 }
 
-test('development selects the configured Google callback, secure cookies and write origin by host', async () => {
+function post(origin: string) {
+  return {
+    method: 'POST',
+    headers: { origin },
+    body: new URLSearchParams({ 'cf-turnstile-response': 'answer' }),
+  }
+}
+
+test('development selects the configured Google callback, secure cookies and write origin by host', async (t) => {
   for (const site of [local, tailnet]) {
+    const widget = t.mock.method(globalThis, 'fetch', async () =>
+      Response.json({ success: true, hostname: new URL(site).hostname, action: 'login' }),
+    )
     const headers = { host: new URL(site).host }
     const request = new Request(local + '/api/login', { headers })
     const app = runtime(request, env)
-    const login = await app.api(request)
-    assert.equal(login.status, 302)
+    const login = await app.api(new Request(request.url, post(site)))
+    widget.mock.restore()
+    assert.equal(login.status, 303)
     assert.equal(
       new URL(login.headers.get('location')!).searchParams.get('redirect_uri'),
       site + '/api/callback',
@@ -34,7 +48,10 @@ test('development selects the configured Google callback, secure cookies and wri
   }
 })
 
-test('the optional tailnet origin must be exact and cannot override production', async () => {
+test('the optional tailnet origin must be exact and cannot override production', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ success: true, hostname: 'rabbitry.example', action: 'login' }),
+  )
   const request = new Request(tailnet + '/api/login')
   for (const origin of ['https://example.org', 'http://mini.example.ts.net', tailnet + '/path']) {
     assert.throws(
@@ -47,9 +64,72 @@ test('the optional tailnet origin must be exact and cannot override production',
     ...env,
     NODE_ENV: 'production',
     APP_ORIGIN: production,
-  }).api(request)
+  }).api(new Request(request.url, post(production)))
   assert.equal(
     new URL(login.headers.get('location')!).searchParams.get('redirect_uri'),
     production + '/api/callback',
   )
+})
+
+test('Siteverify must confirm the action and configured hostname before OAuth', async (t) => {
+  const request = new Request(local + '/api/login', post(local))
+  const app = runtime(request, env)
+  const valid = { success: true, action: 'login', hostname: 'localhost' }
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(valid))
+  const page = await app.api(new Request(request.url))
+  assert.doesNotMatch(await page.text(), /private|test-secret/)
+  assert.equal(fetch.mock.callCount(), 0)
+  const result = await app.api(request.clone())
+  assert.equal(result.status, 303)
+  const [url, init] = fetch.mock.calls[0].arguments
+  assert.equal(url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify')
+  assert.equal(init?.method, 'POST')
+  assert.equal(init?.redirect, 'error')
+  assert.ok(init?.signal)
+  assert.equal(String(init?.body), 'secret=private&response=answer')
+  for (const response of [
+    Response.json({ ...valid, hostname: 'other.example' }),
+    Response.json({ ...valid, action: 'register' }),
+    Response.json({ ...valid, success: 'true' }),
+    Response.json({ success: false, 'error-codes': ['timeout-or-duplicate'] }),
+    Response.json({ success: true }),
+    Response.json(valid, { status: 500 }),
+    new Response('invalid json'),
+    null,
+  ]) {
+    fetch.mock.mockImplementation(async () => {
+      if (!response) throw new Error('offline')
+      return response
+    })
+    const rejected = await app.api(request.clone())
+    assert.equal(rejected.status, 403)
+    assert.equal(rejected.headers.get('set-cookie'), null)
+    assert.equal(rejected.headers.get('location'), null)
+    assert.doesNotMatch(await rejected.text(), /private|answer|test-secret/)
+  }
+})
+
+test('missing keys disable sign-in and Cloudflare dummy keys are development only', async (t) => {
+  const dummy = {
+    TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+  }
+  const request = new Request(tailnet + '/api/login')
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ success: true, hostname: 'example.com' }),
+  )
+  for (const config of [
+    { TURNSTILE_SITE_KEY: '' },
+    { TURNSTILE_SECRET_KEY: ' ' },
+    dummy,
+    { TURNSTILE_SECRET_KEY: dummy.TURNSTILE_SECRET_KEY },
+  ]) {
+    const app = runtime(request, { ...env, APP_ORIGIN: tailnet, NODE_ENV: 'production', ...config })
+    assert.equal((await app.initial(request)).session?.configured, false)
+    assert.equal((await app.api(request)).status, 503)
+    assert.equal((await app.api(new Request(request.url, post(tailnet)))).status, 503)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+  const dev = runtime(request, { ...env, ...dummy })
+  assert.equal((await dev.api(new Request(request.url, post(tailnet)))).status, 303)
 })

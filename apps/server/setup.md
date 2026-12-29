@@ -1,4 +1,4 @@
-# Google sign-in and PostgreSQL
+# Google sign-in, Cloudflare Turnstile and PostgreSQL
 
 Development and production use the same Google sign-in, session cookies and account API. Use separate credentials and databases for development and production.
 
@@ -6,11 +6,13 @@ Development and production use the same Google sign-in, session cookies and acco
 
 1. Install Node 24, pnpm 10.33.0 and the PostgreSQL 17 server tools. On macOS, use `brew install postgresql@17`. On Linux, install the server package. If `pg_config --bindir` does not locate the tools, set `PG_BINDIR` to the PostgreSQL bin directory.
 2. In [Google Cloud](https://developers.google.com/identity/protocols/oauth2/web-server), create a Web application OAuth client for development. Enable email, profile and OpenID scopes. Register `http://localhost:5173/api/callback` as a redirect URI. Add your account as a test user if the app is in testing.
-3. Put the credentials in the ignored `.env` at the repository root or export them in your shell.
+3. Put your Google credentials and Cloudflare’s [public test pair](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) in the ignored `.env` at the repository root or export them in your shell. These Turnstile keys work on localhost and the development tailnet. They require network access but no Cloudflare account.
 
 ```dotenv
 GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-client-secret
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 ```
 
 Run `pnpm dev:setup` once as a regular user. It installs dependencies, prepares PostgreSQL, verifies the PDF template and generates Prisma Client. Rerun setup after dependency or database schema changes.
@@ -23,6 +25,15 @@ If you set a custom `DATABASE_URL`, setup skips local PostgreSQL and automatic m
 
 See [phone access over Tailscale](../../docs/development.md#phone-access-over-tailscale) to add an HTTPS development origin.
 
+## Production Turnstile setup
+
+1. In the Cloudflare account for your deployment, [create a Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) named **RabbitTree sign-in**. Choose the [Free plan](https://developers.cloudflare.com/turnstile/plans/) and **Managed** mode. Leave pre-clearance disabled.
+2. Add the exact public hostname from `APP_ORIGIN` or the production domain fallback, such as `rabbitry-five.vercel.app`. Omit the scheme, port and path. Keep localhost and development hosts off the production widget. Use a separate widget for any other environment that needs real challenges.
+3. Before deploying, set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in the host’s production environment. On Vercel use the project’s Production scope and store the secret as a Secret. Redeploy after changes. Never prefix either variable with `VITE_`. Only the site key is rendered on the sign-in page.
+4. Open a private rabbit link in a signed-out browser. Complete verification and Google sign-in with the owning account. Confirm you return to that rabbit. If a content security policy is in use, allow `https://challenges.cloudflare.com` for the widget script and frame. Allow outbound HTTPS to the same host on the server.
+
+Visiting `/api/login` displays the challenge. The widget submits the token in a same-origin POST. The server checks [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for success, the configured hostname and the `login` action before issuing the signed OAuth cookie. An expired or rejected token requires a fresh challenge. Missing keys or test keys in production disable new sign-ins. Existing sessions and silent account photo refreshes continue to work. Only the development test pair above accepts Cloudflare’s test hostname and missing action.
+
 ## Hosting
 
 Set the environment variables in your host's secret manager. Use your site's HTTPS address as APP_ORIGIN and register its exact `/api/callback` URL in Google Cloud. Run `pnpm build`, apply migrations with `pnpm db:migrate`, then run `NODE_ENV=production pnpm start` behind HTTPS. Nitro serves the application on PORT (default 3000). Keep these variables out of Vite's client environment.
@@ -31,7 +42,7 @@ Each account has one versioned JSON snapshot, limited to 10 MB per request. The 
 
 ## Verification
 
-`pnpm --filter @rabbitry/server test` exercises the HTTP routes with in-memory provider and database doubles. For a live check, sign in with two test accounts in separate browser profiles. Save different rabbits in each, reload, and verify each account sees only its own data. Then edit in two tabs of one account and verify the second stale save fails.
+`pnpm --filter @rabbitry/server test` exercises the HTTP routes with in-memory provider and database doubles. `pnpm exec playwright test` uses an isolated widget and verifier without live credentials. For a live check, sign in with two test accounts in separate browser profiles. Save different rabbits in each, reload, and verify each account sees only its own data. Then edit in two tabs of one account and verify the second stale save fails.
 
 ## Vercel
 
