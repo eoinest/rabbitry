@@ -5,13 +5,101 @@ const client = new PrismaClient()
 export type Identity = Pick<Session, 'ownerId' | 'email' | 'name' | 'picture'>
 export type Snapshot = Prisma.InputJsonObject
 export type HerdImage = { id: string; rabbitId: string | null }
+export type DirectoryEntry = {
+  id: string
+  name: string
+  email: string
+  farm: string
+  updatedAt: Date | null
+}
 
 export const store = {
-  async signIn(tokenHash: string, identity: Identity, expiresAt: Date) {
+  async signIn(tokenHash: string, identity: Identity, expiresAt: Date, id: string) {
+    const { ownerId, ...profile } = identity
     await client.$transaction([
+      client.account.upsert({
+        where: { ownerId },
+        create: { ...identity, id },
+        update: profile,
+      }),
       client.session.deleteMany({ where: { expiresAt: { lte: new Date() } } }),
       client.session.create({ data: { tokenHash, ...identity, expiresAt } }),
     ])
+  },
+
+  async directory(query: string, offset: number, limit: number) {
+    const rows = await client.$queryRaw<(DirectoryEntry & { total: number })[]>`
+      SELECT a.id, coalesce(nullif(a.name, ''), s."contactName", '') AS name,
+             a.email, coalesce(s."farmName", '') AS farm, h."updatedAt",
+             count(*) OVER ()::int AS total
+      FROM "Account" a
+      LEFT JOIN "AccountSettings" s USING ("ownerId")
+      LEFT JOIN "Herd" h USING ("ownerId")
+      WHERE strpos(lower(concat_ws(' ', a.id, a.email, a.name, s."contactName", s."farmName")),
+                   lower(${query})) > 0
+      ORDER BY h."updatedAt" DESC NULLS LAST, a.email, a.id
+      LIMIT ${limit} OFFSET ${offset}
+    `
+    return {
+      total: rows[0]?.total ?? 0,
+      accounts: rows.map(({ id, name, email, farm, updatedAt }) => ({
+        id,
+        name,
+        email,
+        farm,
+        updatedAt,
+      })),
+    }
+  },
+
+  async access(
+    sessionHash: string,
+    actorId: string,
+  ): Promise<{ target: Identity; expiresAt: Date } | null> {
+    return client.adminAccess.findFirst({
+      where: { sessionHash, actorId, expiresAt: { gt: new Date() }, endedAt: null },
+      select: {
+        target: { select: { ownerId: true, name: true, email: true, picture: true } },
+        expiresAt: true,
+      },
+    })
+  },
+
+  async switchAccount(
+    sessionHash: string,
+    nextHash: string,
+    actorId: string,
+    targetId: string | null,
+  ) {
+    return client.$transaction(async (tx) => {
+      const now = new Date()
+      if (
+        targetId &&
+        !(await tx.account.findUnique({ where: { id: targetId }, select: { id: true } }))
+      )
+        return false
+      // A concurrent switch or sign-out invalidates the old token before another switch can win.
+      const [session] = await tx.session.updateManyAndReturn({
+        where: { tokenHash: sessionHash, ownerId: actorId, expiresAt: { gt: now } },
+        data: { tokenHash: nextHash },
+        select: { expiresAt: true },
+      })
+      if (!session) return false
+      if (targetId) {
+        const expiresAt = new Date(
+          Math.min(session.expiresAt.getTime(), now.getTime() + 15 * 60_000),
+        )
+        await tx.adminAccess.create({
+          data: { sessionHash: nextHash, actorId, targetId, expiresAt },
+        })
+      } else {
+        await tx.adminAccess.updateMany({
+          where: { sessionHash },
+          data: { endedAt: now, sessionHash: null },
+        })
+      }
+      return true
+    })
   },
 
   async session(tokenHash: string): Promise<Identity | null> {
@@ -28,8 +116,18 @@ export const store = {
     })
   },
 
-  async signOut(tokenHash: string) {
-    await client.session.deleteMany({ where: { tokenHash } })
+  async signOut(tokenHash: string, admin = false) {
+    await client.$transaction([
+      client.session.deleteMany({ where: { tokenHash } }),
+      ...(admin
+        ? [
+            client.adminAccess.updateMany({
+              where: { sessionHash: tokenHash, expiresAt: { gt: new Date() } },
+              data: { endedAt: new Date(), sessionHash: null },
+            }),
+          ]
+        : []),
+    ])
   },
 
   async read(ownerId: string) {

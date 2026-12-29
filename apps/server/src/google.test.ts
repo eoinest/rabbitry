@@ -4,6 +4,13 @@ import { googleLogin, profilePicture } from './google'
 
 const picture = 'https://lh3.googleusercontent.com/a/sample=s96-c'
 
+test('admin login always offers an account chooser on its own callback', async () => {
+  const login = googleLogin('https://admin.example.org', 'test', 'secret', true)
+  const params = new URL((await login.begin('state')).url).searchParams
+  assert.equal(params.get('redirect_uri'), 'https://admin.example.org/api/callback')
+  assert.equal(params.get('prompt'), 'select_account')
+})
+
 test('only a photo refresh requests silent authorization for the current Google subject', async () => {
   const login = googleLogin('https://example.org', 'test', 'secret')
   const normal = new URL((await login.begin('state')).url).searchParams

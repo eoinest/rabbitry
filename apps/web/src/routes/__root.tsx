@@ -8,6 +8,7 @@ import {
 import type { QueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { loadHerd } from '../herd.functions'
+import { AdminDashboard, AdminVisit } from '../Admin'
 import { loginHref, type ListSearch } from '../paths'
 import { Register, unitsKey } from '../Register'
 import stylesheet from '../styles.css?url'
@@ -37,12 +38,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     return result
   },
   staleTime: Infinity,
-  headers: () => ({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' }),
-  head: () => ({
+  headers: () => ({
+    'Cache-Control': 'private, no-store',
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+  }),
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'RabbitTree' },
+      { title: loaderData?.session.admin ? 'RabbitTree Admin' : 'RabbitTree' },
     ],
     links: [
       { rel: 'icon', href: '/rabbit.svg' },
@@ -68,22 +73,33 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 function Root() {
-  const { session, snapshot } = Route.useLoaderData()
-  if (!session.user || !snapshot) return <SignIn configured={session.configured} />
+  const result = Route.useLoaderData()
+  const { session, snapshot, directory, pageSize } = result
+  if (__ADMIN_BUILD__ && directory && session.user)
+    return <AdminDashboard initial={directory} pageSize={pageSize} email={session.user.email} />
+  if (!session.user || !snapshot)
+    return <SignIn configured={session.configured} admin={session.admin} />
+  const { impersonatingUntil } = result
   return (
     <Register key={session.user.id} user={session.user} snapshot={snapshot}>
-      <Outlet />
+      {__ADMIN_BUILD__ && impersonatingUntil ? (
+        <AdminVisit until={impersonatingUntil}>
+          <Outlet />
+        </AdminVisit>
+      ) : (
+        <Outlet />
+      )}
     </Register>
   )
 }
 
-function SignIn({ configured }: { configured: boolean }) {
+function SignIn({ configured, admin }: { configured: boolean; admin?: boolean }) {
   const href = useLocation({ select: (location) => location.href })
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
       <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
         <img src="/rabbit.svg" width="40" height="40" alt="" />
-        RabbitTree
+        {admin ? 'RabbitTree Admin' : 'RabbitTree'}
       </h1>
       {configured ? (
         <a className="btn" href={loginHref(href)}>

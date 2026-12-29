@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { newAnimal, type Herd, type HerdData, type PedigreeContact } from '@rabbitry/core/model'
-import type { Identity, store } from '@rabbitry/db'
+import { testSessions } from '../test/sessions'
+import type { store } from '@rabbitry/db'
 import { createApp } from './app'
 
 const origin = 'https://rabbitry.example'
@@ -59,25 +60,12 @@ const defaultContact: PedigreeContact = {
 }
 
 function start(configured = true, seed?: HerdData, widget = true) {
-  const sessions = new Map<string, Identity>()
+  const { sessions, auth, accounts, visits } = testSessions()
   let saved: Awaited<ReturnType<typeof store.read>> = seed
     ? { ...emptyAccount, data: JSON.parse(JSON.stringify(seed)), version: 1 }
     : null
   const mock: typeof store = {
-    async signIn(key, identity) {
-      sessions.set(key, identity)
-    },
-    async setPicture(key, ownerId, picture) {
-      const current = sessions.get(key)
-      assert.equal(current?.ownerId, ownerId)
-      if (current) sessions.set(key, { ...current, picture })
-    },
-    async session(key) {
-      return sessions.get(key) ?? null
-    },
-    async signOut(key) {
-      sessions.delete(key)
-    },
+    ...auth,
     async read(ownerId) {
       assert.equal(ownerId, user.ownerId)
       return saved
@@ -127,6 +115,10 @@ function start(configured = true, seed?: HerdData, widget = true) {
     saveUnits: app.saveUnits,
     saveContact: app.saveContact,
     sessions,
+    accounts,
+    visits,
+    mock,
+    app,
   }
 }
 
@@ -563,4 +555,79 @@ test('image writes check account, content, capacity and version before changing 
   assert.equal(save.status, 200)
   assert.equal(files.size, 2)
   assert.deepEqual((await initial(cookie)).snapshot!.images, images.slice(16))
+})
+
+test('only an approved, live admin session can enter, use, and exit an account', async () => {
+  const { mock, sessions, accounts, visits, app: main } = start()
+  const adminOrigin = 'https://admin.rabbitry.example'
+  const actor = { ...user, ownerId: 'operator', email: 'operator@example.org' }
+  const hash = (input: string) => createHash('sha256').update(input).digest('hex')
+  const admin = createApp({
+    origin: adminOrigin,
+    login: {
+      ...login,
+      async finish() {
+        return actor
+      },
+    },
+    adminEmailHash: hash(actor.email),
+    turnstile: { siteKey: 'public', verify: async () => true },
+    store: mock,
+  })
+  const request = (cookie: string, origin = adminOrigin) =>
+    new Request(adminOrigin, {
+      method: 'POST',
+      headers: { cookie, origin },
+    })
+  const begin = await admin.api(
+    new Request(adminOrigin + '/api/login', loginPost('verified', adminOrigin)),
+  )
+  const state = new URL(begin.headers.get('location')!).searchParams.get('state')
+  const oauth = begin.headers.get('set-cookie')!.split(';')[0]
+  const callback = await admin.api(
+    new Request(adminOrigin + '/api/callback?code=test-code&state=' + state, {
+      headers: { cookie: oauth },
+    }),
+  )
+  const cookie = callback.headers
+    .getSetCookie()
+    .find((value) => value.startsWith('__Host-rabbitry-admin-session='))!
+    .split(';')[0]
+  accounts.set(id, user)
+  const dashboard = request(cookie)
+  assert.equal((await admin.initial(dashboard)).directory?.total, 2)
+  assert.equal(await admin.directory(request(''), '', 0), null)
+  assert.equal(await admin.switchAccount(request(''), id, true), null)
+  assert.equal(await admin.switchAccount(request(cookie, origin), id, true), null)
+  assert.equal(await admin.switchAccount(dashboard, '0'.repeat(32), true), null)
+  assert.equal(await main.switchAccount(request(cookie, origin), id, true), null)
+  assert.equal(await main.directory(request(cookie, origin), '', 0), null)
+  assert.equal(
+    (await admin.saveUnits(dashboard, { userId: id, measurement: 'body', imperial: true })).status,
+    401,
+  )
+  const visit = (await admin.switchAccount(dashboard, id, true))!.split(';')[0]
+  const acting = request(visit)
+  assert.equal(await admin.directory(dashboard, '', 0), null)
+  assert.equal(await admin.directory(acting, '', 0), null)
+  assert.equal(await admin.switchAccount(acting, id, true), null)
+  assert.equal(await admin.switchAccount(acting, '0'.repeat(32), false), null)
+  assert.equal((await admin.initial(acting)).session?.user?.email, user.email)
+  assert.equal((await admin.save(acting, { version: 0, data, email: user.email })).status, 409)
+  const save = (req: Request, userId = id) =>
+    admin.save(req, { version: 0, data, email: user.email, userId })
+  assert.equal((await save(acting, '0'.repeat(32))).status, 409)
+  assert.equal((await save(acting)).status, 200)
+  const returned = request((await admin.switchAccount(acting, id, false))!.split(';')[0])
+  assert.equal((await save(acting)).status, 401)
+  assert.equal((await save(returned)).status, 401)
+  assert.equal((await admin.initial(returned)).directory?.total, 2)
+  const again = request((await admin.switchAccount(returned, id, true))!.split(';')[0])
+  const [key, access] = Array.from(visits)[0]
+  access.expiresAt = new Date(0)
+  assert.equal((await save(again)).status, 401)
+  assert.equal((await admin.initial(again)).snapshot, null)
+  sessions.set(key, { ...actor, email: 'operator+alias@example.org' })
+  assert.equal(await admin.directory(again, '', 0), null)
+  assert.equal((await admin.initial(again)).session?.user, null)
 })

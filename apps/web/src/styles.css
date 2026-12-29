@@ -70,6 +70,9 @@ dialog::backdrop {
 }
 
 @media (width < 40rem) {
+  .admin-visit form > .sticky {
+    top: 3.5rem;
+  }
   .record-fields input[type='date'] {
     padding-inline: 8px;
   }

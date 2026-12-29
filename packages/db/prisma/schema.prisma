@@ -40,3 +40,24 @@ model AccountSettings {
   phone               String   @default("")
   contactVersion      Int      @default(0)
 }
+
+// Google profiles outlive browser sessions. Legacy herds may not have a profile yet.
+model Account {
+  ownerId String        @id
+  id      String        @unique
+  name    String
+  email   String
+  picture String?
+  access  AdminAccess[]
+}
+
+model AdminAccess {
+  id          String    @id @default(uuid()) @db.Uuid
+  sessionHash String?   @unique
+  actorId     String
+  targetId    String
+  target      Account   @relation(fields: [targetId], references: [id])
+  startedAt   DateTime  @default(now())
+  expiresAt   DateTime
+  endedAt     DateTime?
+}

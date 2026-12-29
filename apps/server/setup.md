@@ -70,3 +70,16 @@ Vercel runs `pnpm build:vercel`. After the app builds successfully, only `VERCEL
 Commit migration SQL with schema changes. Keep migrations compatible with the running release because the previous code can still serve requests during deployment and rolling back the app does not undo database changes.
 
 The [TanStack Start hosting guide](https://tanstack.com/start/latest/docs/framework/react/guide/hosting) describes the Nitro integration. Our build emits the static assets and Node function in the repository root under `.vercel/output`. [Vercel's function limit](https://vercel.com/docs/functions/limitations) caps requests and responses at 4.5 MB, including HTML and serialized route data. Allow room for both in the rendered response. Use a standalone server if you need larger snapshots.
+
+## Separate admin deployment
+
+1. Deploy the public project first. It applies the shared database migrations and records the verified Google profile on each sign-in. Leave `RABBITRY_DEPLOYMENT` unset there.
+2. Create a second Vercel project from the same repository root. Attach `admin.<domain-name>` to this project and set `RABBITRY_DEPLOYMENT=admin` at build time. Use the same public `APP_ORIGIN` in both projects. For example, both `https://example.com` and `https://www.example.com` give the dashboard `https://admin.example.com`. The admin build also accepts the exact admin origin. Keep the repository's build command. The admin project skips migrations.
+3. In the second project's Production environment, configure the same PostgreSQL database and private R2 bucket. Keep production data credentials out of previews. For Google OAuth, register the admin callback (for example, `https://admin.example.com/api/callback`) and set the matching client ID and secret. Authorize the admin hostname in Turnstile and set the widget keys. Redeploy after changing settings.
+4. Verify that an unrelated Google identity receives a 403 and the approved identity opens **Accounts** at the admin origin. The server checks the verified address against a single SHA-256 digest pinned in [runtime.ts](src/runtime.ts). The public deployment and other hostnames cannot enable admin access.
+
+For standalone hosting, `pnpm build:admin` creates a separate artifact in `apps/web/.output-admin`. Run `pnpm start:admin` behind the configured HTTPS host. Preserve the original Host header.
+
+Admin sessions last one hour. Search by name, email, farm, or account ID. Older accounts with no remaining Google profile show their ID until the next sign-in. Choose **Open** and confirm to work in the actual register for up to 15 minutes. All tabs on the admin host share the visit. Changes persist for the owner. **Exit account** returns to the directory. **Sign out** ends the admin session. The public site's session is independent.
+
+PostgreSQL records the Google subject of the administrator, the target account ID, the start time, and the expiration in `AdminAccess`. Explicit exits and sign-outs also record an end time. The log tracks visits, not individual field changes.

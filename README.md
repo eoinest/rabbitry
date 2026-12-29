@@ -65,6 +65,8 @@ Setup installs dependencies, prepares the local database, generates Prisma Clien
 
 See [the TanStack Start development guide](AGENTS.md) for project conventions and installed agent skills.
 
+The [admin dashboard](apps/server/setup.md#separate-admin-deployment) runs as a separate deployment on its own hostname. It shares the register database and records each administrator visit.
+
 Configure [production Turnstile and Google credentials](apps/server/setup.md#production-turnstile-setup) on the host before deploying. Vercel limits request and response sizes, so keep a snapshot under 4.5 MB on Vercel.
 
 ```sh

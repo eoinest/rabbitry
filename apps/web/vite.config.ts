@@ -23,7 +23,9 @@ export default defineConfig(({ mode, command }) => {
     tailnet = env.DEV_TAILNET_ORIGIN
   }
   const testServer = command === 'serve' && mode === 'e2e'
+  const admin = process.env.RABBITRY_DEPLOYMENT === 'admin'
   return {
+    define: { __ADMIN_BUILD__: JSON.stringify(admin || testServer) },
     envDir,
     // Leave Sharp intact so Nitro traces the platform-specific native libraries.
     ssr: { external: ['sharp'] },
@@ -39,7 +41,11 @@ export default defineConfig(({ mode, command }) => {
       command === 'build' &&
         nitro({
           traceDeps: ['sharp'],
-          output: process.env.VERCEL ? { dir: join(envDir, '.vercel/output') } : {},
+          output: process.env.VERCEL
+            ? { dir: join(envDir, '.vercel/output') }
+            : admin
+              ? { dir: join(envDir, 'apps/web/.output-admin') }
+              : {},
           hooks: {
             compiled({ options }) {
               // Prisma locates the generated native engine alongside the bundled server.

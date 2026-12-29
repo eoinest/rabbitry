@@ -4,7 +4,10 @@ import { googleLogin } from './google.js'
 import { turnstile } from './turnstile.js'
 import { store } from '@rabbitry/db'
 
-export function runtime(request: Request, env = process.env) {
+// SHA-256 of the one approved, lowercase Google email. Keep the address out of the public repo.
+const adminEmailHash = '3e496e3049ced63ddb421152d6518c0273a2ed7f2f180e95aeab33c15cbb6544'
+
+export function runtime(request: Request, env = process.env, admin = false) {
   const {
     APP_ORIGIN,
     DEV_TAILNET_ORIGIN,
@@ -17,9 +20,16 @@ export function runtime(request: Request, env = process.env) {
   const fallback = VERCEL_PROJECT_PRODUCTION_URL
     ? 'https://' + VERCEL_PROJECT_PRODUCTION_URL
     : 'http://localhost:5173'
-  let origin = new URL(APP_ORIGIN || fallback).origin
+  const app = new URL(APP_ORIGIN || fallback)
+  const host = request.headers.get('host') ?? new URL(request.url).host
+  // Both deployments can use the public APP_ORIGIN. Only trusted configuration
+  // determines the Google callback, Turnstile hostname, and allowed write origin.
+  const explicitAdmin = app.hostname.startsWith('admin.')
+  const configured = APP_ORIGIN ? APP_ORIGIN === app.origin : explicitAdmin
+  if (admin && !explicitAdmin) app.hostname = 'admin.' + app.hostname.replace(/^www\./, '')
+  let origin = app.origin
   // Match only a configured dev host. Never construct an OAuth callback from request headers.
-  if (NODE_ENV === 'development' && DEV_TAILNET_ORIGIN) {
+  if (!admin && NODE_ENV === 'development' && DEV_TAILNET_ORIGIN) {
     const tailnet = new URL(DEV_TAILNET_ORIGIN)
     if (
       tailnet.protocol !== 'https:' ||
@@ -30,17 +40,24 @@ export function runtime(request: Request, env = process.env) {
         'Set DEV_TAILNET_ORIGIN to the HTTPS .ts.net origin without a trailing slash.',
       )
     }
-    const host = request.headers.get('host') ?? new URL(request.url).host
     if (host === tailnet.host) origin = tailnet.origin
   }
+  // A preview alias, the public build, or missing configuration cannot enable admin access.
+  const allowed = admin
+    ? configured &&
+      app.hostname.startsWith('admin.') &&
+      app.protocol === 'https:' &&
+      host === app.host
+    : !explicitAdmin && !host.startsWith('admin.')
   const login =
-    DATABASE_URL && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
-      ? googleLogin(origin, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)
+    allowed && DATABASE_URL && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+      ? googleLogin(origin, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, admin)
       : null
   if (login && NODE_ENV === 'production' && !origin.startsWith('https://')) {
     throw new Error('Set APP_ORIGIN to the public HTTPS origin in production.')
   }
   return createApp({
+    adminEmailHash: admin ? adminEmailHash : undefined,
     origin,
     login,
     store,

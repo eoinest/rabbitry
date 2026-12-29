@@ -4,6 +4,8 @@
 **/.env.*
 **/node_modules/**
 **/dist/**
+**/.output/**
+**/.output-admin/**
 **/*.xml
 **/*.XML
 **/*.accdb

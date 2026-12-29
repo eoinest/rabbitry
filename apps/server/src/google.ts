@@ -23,7 +23,12 @@ export async function profilePicture(
   return null
 }
 
-export function googleLogin(origin: string, clientId: string, secret: string) {
+export function googleLogin(
+  origin: string,
+  clientId: string,
+  secret: string,
+  selectAccount = false,
+) {
   const client = new OAuth2Client(clientId, secret, origin + '/api/callback')
   return {
     cookieKey: secret,
@@ -31,6 +36,7 @@ export function googleLogin(origin: string, clientId: string, secret: string) {
       const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync()
       const url = client.generateAuthUrl({
         scope: ['openid', 'email', 'profile'],
+        ...(selectAccount && { prompt: 'select_account' }),
         ...(photoOwner && { prompt: 'none', login_hint: photoOwner }),
         state,
         code_challenge: codeChallenge,
@@ -43,7 +49,8 @@ export function googleLogin(origin: string, clientId: string, secret: string) {
       if (!tokens.id_token) throw new Error('No identity token')
       const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: clientId })
       const user = ticket.getPayload()
-      if (!user?.sub || !user.email || !user.email_verified) throw new Error('Unverified identity')
+      if (!user?.sub || !user.email || user.email_verified !== true)
+        throw new Error('Unverified identity')
       return {
         ownerId: user.sub,
         name: user.name || user.email,

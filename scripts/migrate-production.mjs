@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 
-if (process.env.VERCEL_ENV === 'production') {
+// The public project owns migrations for the shared database.
+if (process.env.VERCEL_ENV === 'production' && process.env.RABBITRY_DEPLOYMENT !== 'admin') {
   const connection = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL
   if (!URL.canParse(connection)) throw new Error('Production requires a valid database URL.')
 

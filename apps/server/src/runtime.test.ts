@@ -133,3 +133,42 @@ test('missing keys disable sign-in and Cloudflare dummy keys are development onl
   const dev = runtime(request, { ...env, ...dummy })
   assert.equal((await dev.api(new Request(request.url, post(tailnet)))).status, 303)
 })
+
+test('the dedicated admin build requires its configured HTTPS admin host', async () => {
+  const site = 'https://admin.rabbitry.example'
+  const base = 'https://rabbitry.example'
+  const enabled = async (admin: boolean, host = site, appOrigin = base) => {
+    const request = new Request(host)
+    const app = runtime(request, { ...env, NODE_ENV: 'production', APP_ORIGIN: appOrigin }, admin)
+    return (await app.initial(request)).session?.configured
+  }
+  assert.equal(await enabled(true), true)
+  assert.equal(await enabled(true, site, 'https://www.rabbitry.example'), true)
+  assert.equal(await enabled(true, site, site), true)
+  assert.equal(await enabled(false), false)
+  assert.equal(await enabled(false, base), true)
+  assert.equal(await enabled(true, 'https://admin.rabbitry.example.evil.test'), false)
+  assert.equal(await enabled(true, base), false)
+  assert.equal(await enabled(true, 'http://admin.localhost', 'http://admin.localhost'), false)
+  assert.equal(await enabled(true, site, ''), false)
+})
+
+test('admin uses admin.<domain-name> for Turnstile, Google, and write origins', async (t) => {
+  const base = 'https://example.co.uk'
+  const site = 'https://admin.example.co.uk'
+  const path = site + '/api/login'
+  const app = runtime(new Request(path), { ...env, NODE_ENV: 'production', APP_ORIGIN: base }, true)
+  const verify = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ success: true, hostname: 'example.co.uk', action: 'login' }),
+  )
+  assert.equal((await app.api(new Request(path, post(base)))).status, 403)
+  assert.equal(verify.mock.callCount(), 0)
+  assert.equal((await app.api(new Request(path, post(site)))).status, 403)
+  verify.mock.mockImplementation(async () =>
+    Response.json({ success: true, hostname: 'admin.example.co.uk', action: 'login' }),
+  )
+  const login = await app.api(new Request(path, post(site)))
+  assert.equal(login.status, 303)
+  const callback = new URL(login.headers.get('location')!).searchParams.get('redirect_uri')
+  assert.equal(callback, site + '/api/callback')
+})

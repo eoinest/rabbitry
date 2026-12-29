@@ -18,6 +18,7 @@ import type { googleLogin } from './google.js'
 import { challenge, type Turnstile } from './turnstile.js'
 
 interface Config {
+  adminEmailHash?: string
   turnstile: Turnstile | null
   origin: string
   login: ReturnType<typeof googleLogin> | null
@@ -77,23 +78,37 @@ function assignRabbitIds(data: Herd, previous: HerdData) {
   return { herd, createdRabbitId: ids.get('') }
 }
 
-export function createApp({ origin, login, store, turnstile, bucket }: Config) {
+export function createApp({ origin, login, store, turnstile, bucket, adminEmailHash }: Config) {
+  const admin = adminEmailHash !== undefined
+  const approved = (user: Identity) => digest(user.email.toLowerCase()) === adminEmailHash
+  const sessionLifetime = admin ? 3600 : lifetime
+  const sessionHash = (token: string) =>
+    admin ? 'admin:' + digest(origin + ':' + token) : digest(token)
   const signLogin = (key: string, proof: string) =>
     createHmac('sha256', key)
       .update(`rabbitry:login:${origin}:${turnstile?.siteKey}:${proof}`)
       .digest()
   const secure = origin.startsWith('https://')
-  const prefix = secure ? '__Host-rabbitry-' : 'rabbitry-'
+  const prefix = (secure ? '__Host-rabbitry-' : 'rabbitry-') + (admin ? 'admin-' : '')
   const cookie = (key: string, value: string, maxAge: number) =>
     serialize(prefix + key, value, { httpOnly: true, sameSite: 'lax', path: '/', secure, maxAge })
   const get = (req: Request, key: string) => parse(req.headers.get('cookie') || '')[prefix + key]
-  async function identity(req: Request) {
+  async function principal(req: Request) {
     const token = get(req, 'session')
-    return login && token ? store.session(digest(token)) : null
+    if (!login || !token) return null
+    const hash = sessionHash(token)
+    const actor = await store.session(hash)
+    if (!actor || (admin && !approved(actor))) return null
+    const access = admin ? await store.access(hash, actor.ownerId) : null
+    return { hash, actor, access, user: admin ? (access?.target ?? null) : actor }
+  }
+  async function identity(req: Request) {
+    return (await principal(req))?.user ?? null
   }
   const accountId = (user: Identity) => digest('rabbitry:user:' + user.ownerId).slice(0, 32)
   const session = (user: Identity | null) => ({
     configured: !!login && !!turnstile,
+    ...(admin && { admin: true }),
     user: user && {
       // A stable URL identifier, never a credential or a database lookup supplied by the client.
       id: accountId(user),
@@ -103,12 +118,46 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
     },
   })
 
+  const pageSize = 30
+  async function directory(req: Request, query: string, page: number) {
+    if (!admin || req.headers.get('origin') !== origin) return null
+    const auth = await principal(req)
+    if (!auth || auth.access) return null
+    return store.directory(query, page * pageSize, pageSize)
+  }
+
+  async function switchAccount(req: Request, id: string, enter: boolean) {
+    if (!admin || req.headers.get('origin') !== origin) return null
+    const auth = await principal(req)
+    if (!auth || !/^[a-f0-9]{32}$/.test(id)) return null
+    // A stale tab must never enter a second account or end a different visit.
+    if (enter ? auth.access : !auth.access || accountId(auth.access.target) !== id) return null
+    const next = random()
+    const changed = await store.switchAccount(
+      auth.hash,
+      sessionHash(next),
+      auth.actor.ownerId,
+      enter ? id : null,
+    )
+    return changed ? cookie('session', next, sessionLifetime) : null
+  }
+
   async function initial(req: Request) {
-    const user = await identity(req)
+    const auth = await principal(req)
+    if (admin && auth && !auth.access) {
+      return {
+        session: session(auth.actor),
+        snapshot: null,
+        directory: await store.directory('', 0, pageSize),
+        pageSize,
+      }
+    }
+    const user = auth?.user
     if (!user) return { session: session(null), snapshot: null }
     // Sessions created before photos were stored have no Google access token.
     // Try once on a full navigation, never while revalidating an open editor.
     if (
+      !admin &&
       login &&
       !user.picture &&
       !get(req, 'photo-checked') &&
@@ -137,6 +186,7 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
     if (!isHerd(data)) throw new Error('Invalid saved herd')
     return {
       session: session(user),
+      ...(auth.access && { impersonatingUntil: auth.access.expiresAt }),
       snapshot: {
         version: herd?.version ?? 0,
         data: linkBreeders(data),
@@ -299,7 +349,10 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
     )
       return { status: 400, error: 'Invalid herd or version.' }
     const { email, version } = payload
-    if ('userId' in payload && payload.userId !== accountId(user))
+    if (
+      (admin && !('userId' in payload)) ||
+      ('userId' in payload && payload.userId !== accountId(user))
+    )
       return { status: 409, error: 'Your account changed. Reload before saving again.' }
     if (email !== user.email) return conflict
     const current = version ? await store.read(user.ownerId) : null
@@ -344,7 +397,7 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
   async function logout(req: Request) {
     if (req.headers.get('origin') !== origin) throw new Error('Unexpected origin.')
     const token = get(req, 'session')
-    if (token && login) await store.signOut(digest(token))
+    if (token && login) await store.signOut(sessionHash(token), admin)
     return cookie('session', '', 0)
   }
 
@@ -375,7 +428,10 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
     if (method !== 'GET' && req.headers.get('origin') !== origin)
       return json({ error: 'Unexpected origin.' }, 403)
 
-    if (pathname === '/api/session' && method === 'GET') return json(session(await identity(req)))
+    if (pathname === '/api/session' && method === 'GET') {
+      const auth = await principal(req)
+      return json(session(auth?.user ?? auth?.actor ?? null))
+    }
     const image = /^\/api\/images\/([a-f0-9-]{36})$/.exec(pathname)
     if (image && method === 'GET') {
       const user = await identity(req)
@@ -442,6 +498,7 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
     }
     if (pathname === '/api/callback' && method === 'GET') {
       const photoCheck = searchParams.get('state')?.startsWith('photo.')
+      if (admin && photoCheck) return new Response(null, { status: 403, headers })
       const key = photoCheck ? 'photo-oauth' : 'oauth'
       const fields = (get(req, key) || '').split(':')
       if (!photoCheck) {
@@ -494,10 +551,23 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
           headers,
         })
       }
+      if (admin && !approved(user)) {
+        headers.set('Content-Type', 'text/html; charset=utf-8')
+        return new Response('Access denied. <a href="/api/login">Try another Google account</a>.', {
+          status: 403,
+          headers,
+        })
+      }
       const token = random()
-      await store.signIn(digest(token), user, new Date(Date.now() + lifetime * 1000))
-      if (!user.picture) headers.append('Set-Cookie', cookie('photo-checked', '1', lifetime))
-      headers.append('Set-Cookie', cookie('session', token, lifetime))
+      await store.signIn(
+        sessionHash(token),
+        user,
+        new Date(Date.now() + sessionLifetime * 1000),
+        accountId(user),
+      )
+      if (!admin && !user.picture)
+        headers.append('Set-Cookie', cookie('photo-checked', '1', lifetime))
+      headers.append('Set-Cookie', cookie('session', token, sessionLifetime))
       return redirect(destination)
     }
     if (pathname === '/api/logout' && method === 'POST') {
@@ -534,5 +604,15 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
       )
     }
   }
-  return { api, initial, save, saveUnits, saveContact, changeImage, logout }
+  return {
+    api,
+    initial,
+    directory,
+    switchAccount,
+    save,
+    saveUnits,
+    saveContact,
+    changeImage,
+    logout,
+  }
 }

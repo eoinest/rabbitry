@@ -18,5 +18,6 @@ playwright-report/
 .vercel
 
 .output/
+.output-admin/
 .tanstack/
 .nitro/

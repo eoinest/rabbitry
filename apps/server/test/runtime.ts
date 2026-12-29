@@ -1,10 +1,11 @@
 // Only loaded by the isolated Playwright dev server. A test can simulate signing into the same Google account on a second device.
-import { randomUUID } from 'node:crypto'
-import type { Identity, store } from '@rabbitry/db'
+import { createHash, randomUUID } from 'node:crypto'
+import { testSessions } from './sessions'
+import type { store } from '@rabbitry/db'
 import { testBucket } from './bucket'
 import { createApp } from '../src/app'
 
-const sessions = new Map<string, Identity>()
+const { auth } = testSessions()
 const herds = new Map<string, NonNullable<Awaited<ReturnType<typeof store.read>>>>()
 const { bucket } = testBucket()
 const emptyAccount = {
@@ -14,12 +15,15 @@ const emptyAccount = {
   contact: null,
   imperial: { body: false, wool: false },
 }
-const origin = 'http://127.0.0.1:5197'
+const adminEmail = 'operator@example.org'
 
 export function runtime(request: Request) {
   const account = request.headers.get('x-test-account')
+  const admin = new URL(request.url).hostname === 'admin.localhost'
+  const origin = admin ? 'http://admin.localhost:5197' : 'http://127.0.0.1:5197'
   return createApp({
     origin,
+    adminEmailHash: admin ? createHash('sha256').update(adminEmail).digest('hex') : undefined,
     turnstile: { siteKey: 'isolated-widget', verify: async (token) => token === 'isolated-token' },
     bucket,
     login: {
@@ -38,7 +42,10 @@ export function runtime(request: Request) {
         return {
           ownerId: account || randomUUID(),
           name: 'Sample',
-          email: 'sample@example.org',
+          email:
+            account === 'operator'
+              ? adminEmail
+              : request.headers.get('x-test-email') || 'sample@example.org',
           picture: request.headers.has('x-test-google-photo')
             ? 'https://lh3.googleusercontent.com/a/sample=s96-c'
             : '/rabbit.svg?avatar=sample',
@@ -54,21 +61,14 @@ export function runtime(request: Request) {
       },
     },
     store: {
-      async signIn(key, user) {
-        sessions.set(
+      ...auth,
+      async signIn(key, user, expires, id) {
+        await auth.signIn(
           key,
           request.headers.has('x-test-legacy-session') ? { ...user, picture: null } : user,
+          expires,
+          id,
         )
-      },
-      async setPicture(key, ownerId, picture) {
-        const user = sessions.get(key)
-        if (user?.ownerId === ownerId && !user.picture) sessions.set(key, { ...user, picture })
-      },
-      async session(key) {
-        return sessions.get(key) ?? null
-      },
-      async signOut(key) {
-        sessions.delete(key)
       },
       async read(owner) {
         return herds.get(owner) ?? null
