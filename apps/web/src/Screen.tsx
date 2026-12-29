@@ -39,13 +39,13 @@ export function Frame({
               const Icon = icons[k]
               return (
                 <Link
-                  className="rounded-lg px-2 py-2 text-sm text-neutral-500 hover:bg-neutral-50 aria-[current=page]:font-medium aria-[current=page]:text-neutral-950"
+                  className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm text-neutral-500 hover:bg-neutral-50 aria-[current=page]:font-medium aria-[current=page]:text-neutral-950"
                   key={k}
                   aria-current={k === kind ? 'page' : undefined}
                   to={lists[k]}
                   search={detail && k === kind ? true : {}}
                 >
-                  <Icon size={20} strokeWidth={1.7} className="sm:hidden" />
+                  <Icon size={20} strokeWidth={1.7} className="sm:size-4.5" />
                   {sections[k]}
                 </Link>
               )
