@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/microfrontends.json",
+  "version": "1",
+  "applications": {
+    "rabbitry": {
+      "packageName": "@rabbitry/web",
+      "development": { "local": 5173, "fallback": "rabbitry-five.vercel.app" }
+    },
+    "rabbitry-docs": {
+      "packageName": "@rabbitry/docs",
+      "assetPrefix": "docs",
+      "routing": [{ "paths": ["/docs", "/docs/:path*"] }],
+      "development": { "local": 3001 }
+    }
+  }
+}

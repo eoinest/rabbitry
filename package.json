@@ -5,10 +5,10 @@
   "scripts": {
     "dev:setup": "pnpm install --frozen-lockfile && node scripts/dev-db.mjs setup && node scripts/ensure-template.mjs && pnpm db:generate",
     "db:stop": "node scripts/dev-db.mjs stop",
-    "dev": "node scripts/dev-db.mjs start && pnpm --filter @rabbitry/web dev",
+    "dev": "node scripts/dev-db.mjs start && pnpm --parallel --filter @rabbitry/web --filter @rabbitry/docs dev",
     "build:vercel": "pnpm build && node scripts/migrate-production.mjs",
     "build:admin": "RABBITRY_DEPLOYMENT=admin pnpm build",
-    "build": "node scripts/ensure-template.mjs && pnpm db:generate && pnpm --filter @rabbitry/web build && pnpm typecheck",
+    "build": "node scripts/ensure-template.mjs && pnpm db:generate && pnpm --filter @rabbitry/web build && pnpm --filter @rabbitry/web... typecheck",
     "start": "node apps/web/.output/server/index.mjs",
     "start:admin": "node apps/web/.output-admin/server/index.mjs",
     "db:generate": "pnpm --filter @rabbitry/db generate",
@@ -19,7 +19,9 @@
     "lint:greebling": "oxlint -A all -D rabbitry/no-greebling apps/web/src",
     "lint:oxford-comma": "oxlint -A all -D rabbitry/require-oxford-comma",
     "fmt": "oxfmt",
-    "check": "pnpm lint && pnpm test && pnpm build"
+    "check": "pnpm lint && pnpm test && pnpm build && pnpm docs:build",
+    "docs:dev": "pnpm --filter @rabbitry/docs dev",
+    "docs:build": "pnpm --filter @rabbitry/docs build"
   },
   "devDependencies": {
     "@playwright/test": "latest",

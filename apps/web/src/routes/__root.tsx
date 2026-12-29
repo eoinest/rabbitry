@@ -108,12 +108,16 @@ function SignIn({ configured, admin }: { configured: boolean; admin?: boolean })
       ) : (
         <p role="alert">Google sign-in is unavailable. Please try again later.</p>
       )}
-      <a
-        href="https://github.com/eoinest/rabbitry"
-        className="text-xs text-neutral-500 hover:underline"
-      >
-        Free and open source
-      </a>
+      <div className="flex items-center gap-5 text-xs text-neutral-500">
+        {!admin && (
+          <a href="/docs" className="hover:underline">
+            Docs
+          </a>
+        )}
+        <a href="https://github.com/eoinest/rabbitry" className="hover:underline">
+          Free and open source
+        </a>
+      </div>
     </main>
   )
 }

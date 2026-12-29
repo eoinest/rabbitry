@@ -1,0 +1,18 @@
+{
+  "pages": [
+    "---Rabbits---",
+    "add-rabbit",
+    "parents",
+    "photos",
+    "pedigree",
+    "cage-label",
+    "---Herd records---",
+    "breeder",
+    "litter",
+    "wool",
+    "units",
+    "---Your data---",
+    "backup",
+    "import"
+  ]
+}

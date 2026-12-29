@@ -21,3 +21,7 @@ playwright-report/
 .output-admin/
 .tanstack/
 .nitro/
+apps/docs/.next/
+apps/docs/next-env.d.ts
+# Managed by next dev
+apps/docs/AGENTS.md

@@ -5,6 +5,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import { microfrontends } from '@vercel/microfrontends/experimental/vite'
 import { nitro } from 'nitro/vite'
 
 export default defineConfig(({ mode, command }) => {
@@ -29,13 +30,22 @@ export default defineConfig(({ mode, command }) => {
     envDir,
     // Leave Sharp intact so Nitro traces the platform-specific native libraries.
     ssr: { external: ['sharp'] },
-    server: tailnet ? { host: '127.0.0.1', allowedHosts: [new URL(tailnet).hostname] } : undefined,
+    server: {
+      ...(tailnet && { host: '127.0.0.1', allowedHosts: [new URL(tailnet).hostname] }),
+      proxy: {
+        '^/docs(?:[/?]|$)': {
+          target: testServer ? 'http://127.0.0.1:5198' : 'http://127.0.0.1:3001',
+          ws: true,
+        },
+      },
+    },
     resolve: {
       alias: testServer
         ? { '@rabbitry/server/runtime': join(envDir, 'apps/server/test/runtime.ts') }
         : undefined,
     },
     plugins: [
+      command === 'build' && !admin && microfrontends(),
       tailwindcss(),
       mode !== 'test' && tanstackStart(),
       command === 'build' &&

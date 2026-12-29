@@ -17,6 +17,7 @@ Run `pnpm install --frozen-lockfile` and `pnpm db:generate` from the repository 
 
 ## Application conventions
 
+- Use [Write simple guides](.agents/skills/write-simple-docs/SKILL.md) for RabbitTree’s public Fumadocs site in `apps/docs`.
 - Use the [Oxford comma](.agents/skills/use-oxford-comma/SKILL.md) in English lists of three or more items.
 - Use file routes in `apps/web/src/routes`. Start generates `routeTree.gen.ts` during development and builds. Keep the generated file in version control and leave edits to the generator.
 - Use typed links with path parameters for records and views. Validate shareable list state in the URL. Keep credentials, drafts, and private record contents out of URLs.

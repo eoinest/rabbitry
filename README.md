@@ -83,6 +83,12 @@ Run `pnpm lint:greebling` to check for decorative subtitles. The same rule runs 
 
 Set `RABBITRY_XML` to an absolute path outside the repository to include an optional local XML round-trip test. Keep real data and credentials out of commits.
 
+## Public guides
+
+`pnpm dev` serves the register and [guides](http://localhost:5173/docs) together. To work on guides alone, run `pnpm docs:dev` and open [localhost:3001/docs](http://localhost:3001/docs). Edit [the MDX files](apps/docs/content/docs) and run `pnpm docs:build`. This build needs no database or app credentials.
+
+On Vercel, import this repository as a second project named `rabbitry-docs` with root directory `apps/docs` and access to the workspace files outside that directory. In [Microfrontends](https://vercel.com/docs/microfrontends/quickstart), group it with `rabbitry` as the default app and set the child route to `/docs`. Deploy the [routing configuration](microfrontends.json) with the default app. The guides, search index, and assets share the `/docs` prefix.
+
 ## Project structure
 
 - `apps/web` runs TanStack Start with React, file-based routes, server functions, and a Nitro production build.
@@ -91,7 +97,7 @@ Set `RABBITRY_XML` to an absolute path outside the repository to include an opti
 - `packages/db` contains the Prisma schema, migrations, and PostgreSQL store.
 - `packages/iagarb` contains the pedigree and PDF tools.
 - `packages/lints` contains RabbitTree’s custom Oxlint rules and their tests.
-- Vercel builds from the repository root. Nitro emits the server function and static assets together.
+- Vercel builds the register from the repository root. Nitro emits the server function and static assets together.
 
 The pedigree builder, CSV parser, and PDF renderer adapt [eoinest/iagarb-pedigree](https://github.com/eoinest/iagarb-pedigree/tree/d69be17bf043496cc98a473e5af01680f506815f) under its MIT license. The blank form is © IAGARB and excluded from the code license. Development and production builds retrieve the pinned form and verify its checksum.
 

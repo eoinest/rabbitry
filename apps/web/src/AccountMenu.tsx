@@ -1,12 +1,13 @@
-import { ArrowLeft, Download, LogOut, Settings, Upload } from 'lucide-react'
+import { ArrowLeft, BookOpen, Download, LogOut, Settings, Upload } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { Link, useHydrated } from '@tanstack/react-router'
+import { Link, useHydrated, useLoaderData } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useRegister } from './Register'
 import { signOut } from './herd.functions'
 
 export function AccountMenu({ allowImport }: { allowImport: boolean }) {
   const { user, busy: saving } = useRegister()
+  const admin = useLoaderData({ from: '__root__', select: (data) => data.session.admin })
   const hydrated = useHydrated()
   const logout = useServerFn(signOut)
   const id = useId()
@@ -159,6 +160,18 @@ export function AccountMenu({ allowImport }: { allowImport: boolean }) {
                 <Download size={17} />
                 Import database
               </Link>
+            )}
+            {!admin && (
+              <a
+                href="/docs"
+                target="_blank"
+                rel="noreferrer"
+                className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
+                onClick={closeMenu}
+              >
+                <BookOpen size={17} />
+                Docs
+              </a>
             )}
             <button
               className="action max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
