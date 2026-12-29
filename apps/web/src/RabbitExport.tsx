@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useHydrated, useRouter } from '@tanstack/react-router'
-import { ArrowLeft, ChevronRight, Download, QrCode, Share, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Download, QrCode, X } from 'lucide-react'
 import { label, type Animal } from '@rabbitry/core/model'
 import { rabbitTarget } from './paths'
 import { preparePedigree } from './lib/pedigree'
@@ -93,9 +93,7 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
   return (
     <>
       <button
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100 hover:bg-neutral-200"
-        aria-label="Export"
-        title="Export"
+        className="soft h-11 min-w-28 bg-neutral-100 text-neutral-900 hover:bg-neutral-200 max-sm:flex-1"
         aria-haspopup="dialog"
         popoverTarget="rabbit-export"
         popoverTargetAction="show"
@@ -108,7 +106,7 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
           dialog.current?.showModal()
         }}
       >
-        <Share size={19} />
+        Export
       </button>
       <dialog
         id="rabbit-export"
