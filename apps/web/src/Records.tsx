@@ -171,7 +171,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
   return (
     <>
       <div className="mb-4 flex items-center justify-between sm:mb-7">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+        <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
           {sections[kind]}
           <span className="text-sm font-normal tracking-normal text-neutral-500">
             {shown.length}
