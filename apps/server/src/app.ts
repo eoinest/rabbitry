@@ -7,6 +7,7 @@ import {
   linkBreeders,
   type Herd,
   type HerdData,
+  type ImperialUnits,
   type PedigreeContact,
 } from '@rabbitry/core/model'
 import { linkOffspring } from '@rabbitry/core/parentMatches'
@@ -136,7 +137,7 @@ export function createApp({ origin, login, store, turnstile }: Config) {
       snapshot: {
         version: herd?.version ?? 0,
         data: linkBreeders(data),
-        imperial: herd?.imperial ?? false,
+        imperial: herd?.imperial ?? { body: false, wool: false },
         contact: herd?.contact ?? {
           farmName: '',
           farmAddress: '',
@@ -181,10 +182,13 @@ export function createApp({ origin, login, store, turnstile }: Config) {
     return { status: 200 }
   }
 
-  async function saveUnits(req: Request, input: { userId: string; imperial: boolean }) {
+  async function saveUnits(
+    req: Request,
+    input: { userId: string; measurement: keyof ImperialUnits; imperial: boolean },
+  ) {
     const account = await settingsAccount(req, input.userId)
     if (!account.user) return { status: account.status, error: account.error }
-    await store.setImperial(account.user.ownerId, input.imperial)
+    await store.setImperial(account.user.ownerId, input.measurement, input.imperial)
     return { status: 200, imperial: input.imperial }
   }
 

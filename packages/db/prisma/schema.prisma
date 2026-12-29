@@ -29,7 +29,8 @@ model Session {
 // Preferences can exist before the first herd save and never change its version.
 model AccountSettings {
   ownerId             String   @id
-  imperial            Boolean  @default(false)
+  bodyImperial        Boolean  @default(false) @map("imperial")
+  woolImperial        Boolean  @default(false)
   farmName            String   @default("")
   farmAddress         String   @default("")
   additionalAddresses String[] @default([])

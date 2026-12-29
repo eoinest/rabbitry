@@ -40,7 +40,12 @@ const login = {
   },
 }
 
-const emptyAccount = { version: 0, data: null, contact: null, imperial: false }
+const emptyAccount = {
+  version: 0,
+  data: null,
+  contact: null,
+  imperial: { body: false, wool: false },
+}
 const defaultContact: PedigreeContact = {
   farmName: '',
   farmAddress: '',
@@ -54,7 +59,12 @@ const defaultContact: PedigreeContact = {
 function start(configured = true, seed?: HerdData, widget = true) {
   const sessions = new Map<string, Identity>()
   let saved: Awaited<ReturnType<typeof store.read>> = seed
-    ? { data: JSON.parse(JSON.stringify(seed)), version: 1, imperial: false, contact: null }
+    ? {
+        data: JSON.parse(JSON.stringify(seed)),
+        version: 1,
+        imperial: { body: false, wool: false },
+        contact: null,
+      }
     : null
   const mock: typeof store = {
     async signIn(key, identity) {
@@ -75,9 +85,10 @@ function start(configured = true, seed?: HerdData, widget = true) {
       assert.equal(ownerId, user.ownerId)
       return saved
     },
-    async setImperial(ownerId, imperial) {
+    async setImperial(ownerId, measurement, imperial) {
       assert.equal(ownerId, user.ownerId)
-      saved = { ...(saved ?? emptyAccount), imperial }
+      const current = saved ?? emptyAccount
+      saved = { ...current, imperial: { ...current.imperial, [measurement]: imperial } }
     },
     async setContact(ownerId, contact) {
       assert.equal(ownerId, user.ownerId)
@@ -279,7 +290,7 @@ test('Google handshake, session ownership, conflict checks and logout', async ()
       configured: true,
       user: { id, name: user.name, email: user.email, picture: user.picture },
     },
-    snapshot: { version: 1, data, imperial: false, contact: defaultContact },
+    snapshot: { version: 1, data, imperial: { body: false, wool: false }, contact: defaultContact },
   })
   assert.equal((await api('logout', { method: 'POST', headers })).status, 204)
   assert.equal((await api('account-photo', { headers })).status, 401)
@@ -370,18 +381,19 @@ test('unit changes require the original signed-in account and leave herd version
   const update = (userId: string, source = origin) =>
     saveUnits(new Request(origin, { method: 'POST', headers: { cookie, origin: source } }), {
       userId,
+      measurement: 'wool',
       imperial: true,
     })
   assert.equal((await update(id)).status, 401)
   sessions.set(createHash('sha256').update('test').digest('hex'), user)
   assert.equal((await update(id, 'https://other.example')).status, 403)
   assert.equal((await update('wrong-account')).status, 409)
-  assert.equal((await initial(cookie)).snapshot?.imperial, false)
+  assert.deepEqual((await initial(cookie)).snapshot?.imperial, { body: false, wool: false })
   assert.deepEqual(await update(id), { status: 200, imperial: true })
   assert.deepEqual((await initial(cookie)).snapshot, {
     version: 1,
     data,
-    imperial: true,
+    imperial: { body: false, wool: true },
     contact: defaultContact,
   })
 })
@@ -446,7 +458,7 @@ test('pedigree contact saves are private, versioned separately and can be cleare
   assert.deepEqual((await initial(cookie)).snapshot, {
     version: 1,
     data,
-    imperial: false,
+    imperial: { body: false, wool: false },
     contact: { ...contact, version: 1 },
   })
   assert.deepEqual(await (await api('herd', { headers: { cookie } })).json(), {

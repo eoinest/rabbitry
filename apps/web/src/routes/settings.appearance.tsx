@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useHydrated, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
+import type { ImperialUnits } from '@rabbitry/core/model'
 import { saveUnits } from '../herd.functions'
 import { unitsKey, useRegister } from '../Register'
 
@@ -9,18 +10,8 @@ export const Route = createFileRoute('/settings/appearance')({
   component: AppearancePage,
 })
 
-const choices = [
-  { name: 'Metric', imperial: false, description: 'Grams (g) for rabbits and wool' },
-  {
-    name: 'Imperial',
-    imperial: true,
-    description: 'Pounds (lb) for rabbits, ounces (oz) for wool',
-  },
-]
-
-function AppearancePage() {
+function useUnitPreference(measurement: keyof ImperialUnits) {
   const { user, imperial } = useRegister()
-  const hydrated = useHydrated()
   const router = useRouter()
   const client = useQueryClient()
   const persist = useServerFn(saveUnits)
@@ -29,56 +20,90 @@ function AppearancePage() {
     networkMode: 'always',
     onSettled: () => setPending(undefined),
     mutationFn: async (next: boolean) => {
-      const result = await persist({ data: { userId: user.id, imperial: next } })
+      const result = await persist({ data: { userId: user.id, measurement, imperial: next } })
       if (result.status === 401) await router.invalidate({ sync: true })
       if (result.imperial === undefined) throw new Error(result.error)
       return result.imperial
     },
     onSuccess: async (saved) => {
-      client.setQueryData(unitsKey(user.id), saved)
-      // The mutation returned the saved preference. No need to download the herd again.
+      client.setQueryData<ImperialUnits>(unitsKey(user.id), (current = imperial) => ({
+        ...current,
+        [measurement]: saved,
+      }))
       await router.invalidate({ filter: (match) => match.routeId === Route.id, sync: true })
     },
   })
-  const selected = pending ?? imperial
+  return {
+    measurement,
+    selected: pending ?? imperial[measurement],
+    status: save.status,
+    choose(next: boolean) {
+      if (pending !== undefined || next === imperial[measurement]) return
+      setPending(next)
+      save.mutate(next)
+    },
+  }
+}
+
+function AppearancePage() {
+  const hydrated = useHydrated()
+  const rows = [
+    { ...useUnitPreference('body'), label: 'Body weight', unit: 'lb' },
+    { ...useUnitPreference('wool'), label: 'Wool weight', unit: 'oz' },
+  ]
+  const saving = rows.some(({ status }) => status === 'pending')
+  const saved =
+    rows.some(({ status }) => status === 'success') &&
+    !rows.some(({ status }) => status === 'error')
 
   return (
-    <>
-      <fieldset disabled={!hydrated} aria-busy={save.isPending}>
-        <legend className="mb-3 font-medium">Measurement units</legend>
-        <div className="divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-200">
-          {choices.map((choice) => (
-            <label
-              key={choice.name}
-              className="flex cursor-pointer items-center gap-4 p-4 hover:bg-neutral-50 has-focus-visible:ring-2 has-focus-visible:ring-inset"
+    <fieldset disabled={!hydrated}>
+      <legend className="mb-3 w-full">
+        <span className="flex items-center justify-between">
+          <span className="font-semibold">Measurement units</span>
+          <span role="status" className="text-sm text-neutral-500">
+            {saving ? 'Saving…' : saved ? 'Saved' : ''}
+          </span>
+        </span>
+      </legend>
+      <div className="divide-y divide-neutral-200 rounded-xl border border-neutral-200">
+        {rows.map(({ measurement, label, unit, selected, status, choose }) => (
+          <div key={measurement} className="p-4">
+            <div
+              role="radiogroup"
+              aria-labelledby={measurement}
+              aria-busy={status === 'pending'}
+              className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="flex-1">
-                <span className="font-medium sm:text-sm">{choice.name}</span>
-                <span className="mt-1 block text-sm text-neutral-500">{choice.description}</span>
+              <span id={measurement} className="text-sm font-medium">
+                {label}
               </span>
-              <input
-                type="radio"
-                name="units"
-                className="size-5 shrink-0 accent-neutral-900"
-                checked={selected === choice.imperial}
-                onChange={() => {
-                  if (pending !== undefined || choice.imperial === imperial) return
-                  setPending(choice.imperial)
-                  save.mutate(choice.imperial)
-                }}
-              />
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {save.isError && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
-          Could not save your units. Reload the page and try again.
-        </p>
-      )}
-      <p role="status" className="mt-3 text-sm text-neutral-500">
-        {save.isPending ? 'Saving…' : save.isSuccess ? 'Saved' : ''}
-      </p>
-    </>
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-neutral-100 p-1 sm:w-72">
+                {[false, true].map((imperial) => (
+                  <label
+                    key={String(imperial)}
+                    className="relative flex min-h-11 items-center justify-center rounded-full text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950 has-checked:bg-neutral-900 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 sm:min-h-10"
+                  >
+                    <input
+                      type="radio"
+                      name={measurement}
+                      className="absolute inset-0 size-full cursor-pointer opacity-0"
+                      checked={selected === imperial}
+                      onChange={() => choose(imperial)}
+                    />
+                    {imperial ? `Imperial (${unit})` : 'Metric (g)'}
+                  </label>
+                ))}
+              </div>
+            </div>
+            {status === 'error' && (
+              <p role="alert" className="mt-2 text-sm text-red-700">
+                Could not save this unit. Try again.
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </fieldset>
   )
 }

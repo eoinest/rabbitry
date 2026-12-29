@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { redirect } from '@tanstack/react-router'
 import { appendResponseHeader, getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { runtime } from './runtime.server'
-import { isHerd, type Herd, type PedigreeContact } from '@rabbitry/core/model'
+import { isHerd, type Herd, type ImperialUnits, type PedigreeContact } from '@rabbitry/core/model'
 
 export const loadHerd = createServerFn({ method: 'GET' }).handler(async () => {
   setResponseHeader('Cache-Control', 'private, no-store')
@@ -39,8 +39,12 @@ export const saveHerd = createServerFn({ method: 'POST' })
   })
 
 export const saveUnits = createServerFn({ method: 'POST' })
-  .validator((input: { userId: string; imperial: boolean }) => {
-    if (typeof input?.userId !== 'string' || typeof input.imperial !== 'boolean')
+  .validator((input: { userId: string; measurement: keyof ImperialUnits; imperial: boolean }) => {
+    if (
+      typeof input?.userId !== 'string' ||
+      (input.measurement !== 'body' && input.measurement !== 'wool') ||
+      typeof input.imperial !== 'boolean'
+    )
       throw new Error('Invalid unit preference.')
     return input
   })

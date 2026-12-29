@@ -1,7 +1,7 @@
 import type { ParentLinks } from '@rabbitry/core/parentMatches'
 import { createContext, use, useMemo, useState, type ReactNode } from 'react'
 import { review, type Issue } from '@rabbitry/core/review'
-import type { Herd, PedigreeContact } from '@rabbitry/core/model'
+import type { Herd, ImperialUnits, PedigreeContact } from '@rabbitry/core/model'
 import { useServerFn } from '@tanstack/react-start'
 import { useRouter } from '@tanstack/react-router'
 import { skipToken, useQuery } from '@tanstack/react-query'
@@ -12,7 +12,7 @@ type User = { id: string; name: string; email: string; picture: string | null }
 type RegisterState = {
   user: User
   contact: PedigreeContact
-  imperial: boolean
+  imperial: ImperialUnits
   herd: Herd
   issues: Issue[]
   empty: boolean
@@ -35,7 +35,7 @@ export function Register({
   children,
 }: {
   user: User
-  snapshot: { version: number; data: Herd; imperial: boolean; contact: PedigreeContact }
+  snapshot: { version: number; data: Herd; imperial: ImperialUnits; contact: PedigreeContact }
   children: ReactNode
 }) {
   const router = useRouter()

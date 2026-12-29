@@ -36,7 +36,9 @@ export const store = {
     const rows = await client.$queryRaw<
       (Omit<AccountSettings, 'ownerId'> & { version: number; data: Prisma.JsonValue })[]
     >`
-      SELECT COALESCE("version", 0) AS version, "data", COALESCE("imperial", false) AS imperial,
+      SELECT COALESCE("version", 0) AS version, "data",
+             COALESCE("imperial", false) AS "bodyImperial",
+             COALESCE("woolImperial", false) AS "woolImperial",
              COALESCE("contactVersion", 0) AS "contactVersion",
              COALESCE("farmName", '') AS "farmName",
              COALESCE("farmAddress", '') AS "farmAddress",
@@ -48,20 +50,22 @@ export const store = {
     `
     const row = rows.at(0)
     if (!row) return null
-    const { version, data, imperial, contactName, contactVersion, ...details } = row
+    const { version, data, bodyImperial, woolImperial, contactName, contactVersion, ...details } =
+      row
     return {
       version,
       data,
-      imperial,
+      imperial: { body: bodyImperial, wool: woolImperial },
       contact: contactVersion ? { name: contactName, ...details, version: contactVersion } : null,
     }
   },
 
-  async setImperial(ownerId: string, imperial: boolean) {
+  async setImperial(ownerId: string, measurement: 'body' | 'wool', imperial: boolean) {
+    const change = measurement === 'body' ? { bodyImperial: imperial } : { woolImperial: imperial }
     await client.accountSettings.upsert({
       where: { ownerId },
-      create: { ownerId, imperial },
-      update: { imperial },
+      create: { ownerId, ...change },
+      update: change,
     })
   },
 

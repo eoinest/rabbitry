@@ -10,6 +10,11 @@ export const judgingFields = {
 } as const satisfies Record<keyof Pedigree['judging'], string>
 export const judgingKeys = Object.keys(judgingFields) as (keyof typeof judgingFields)[]
 
+export interface ImperialUnits {
+  body: boolean
+  wool: boolean
+}
+
 export interface PedigreeContact {
   farmName: string
   farmAddress: string

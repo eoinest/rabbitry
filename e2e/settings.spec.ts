@@ -3,6 +3,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { importTestHerd } from './importTestHerd'
 import { signIn, waitForAccount } from './signIn'
 
+function unit(page: Page, weight: 'Body' | 'Wool', system: 'Metric' | 'Imperial') {
+  return page
+    .getByRole('radiogroup', { name: weight + ' weight' })
+    .getByRole('radio', { name: system })
+}
+
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('link', { name: 'Settings' }).click()
@@ -28,11 +34,10 @@ test('units are private, available before the first record and cached across nav
     if (req.isNavigationRequest() || req.url().includes('/_serverFn/')) requests.push(req.method())
   })
   await openAppearance(page)
-  const metric = page.getByRole('radio', { name: /Metric/ })
-  const imperial = page.getByRole('radio', { name: /Imperial/ })
-  await expect(metric).toBeChecked()
+  await expect(unit(page, 'Body', 'Metric')).toBeChecked()
+  await expect(unit(page, 'Wool', 'Metric')).toBeChecked()
   const saving = page.waitForRequest((req) => req.method() === 'POST')
-  await imperial.check()
+  await unit(page, 'Body', 'Imperial').check()
   await expect(page.getByRole('status')).toHaveText('Saved')
   const mutation = await saving
   await page.getByRole('link', { name: 'RabbitTree home' }).click()
@@ -66,13 +71,44 @@ test('units are private, available before the first record and cached across nav
     expect(await rejected.text()).toContain('Your session expired')
     await signIn(second, new URL('/api/login', settings).href)
     await openAppearance(second)
-    await expect(second.getByRole('radio', { name: /Metric/ })).toBeChecked()
+    await expect(unit(second, 'Body', 'Metric')).toBeChecked()
+    await expect(unit(second, 'Wool', 'Metric')).toBeChecked()
     await second.setExtraHTTPHeaders({ 'x-test-account': account })
     await signIn(second, new URL('/api/login?returnTo=/settings/appearance', settings).href)
-    await expect(second.getByRole('radio', { name: /Imperial/ })).toBeChecked()
+    await expect(unit(second, 'Body', 'Imperial')).toBeChecked()
+    await expect(unit(second, 'Wool', 'Metric')).toBeChecked()
   } finally {
     await second.close()
   }
+})
+
+test('changing wool while body weight is saving keeps both selections', async ({ page }) => {
+  await signIn(page)
+  await openAppearance(page)
+  const held = page.waitForRequest((request) => request.method() === 'POST')
+  const { promise, resolve } = Promise.withResolvers<void>()
+  await page.route(
+    '**/_serverFn/**',
+    async (route) => {
+      await promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  try {
+    await unit(page, 'Body', 'Imperial').check()
+    await held
+    const saved = page.waitForResponse((response) => response.request().method() === 'POST')
+    await unit(page, 'Wool', 'Imperial').check()
+    await saved
+    await expect(page.getByRole('status')).toHaveText('Saving…')
+  } finally {
+    resolve()
+  }
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  await page.reload()
+  await expect(unit(page, 'Body', 'Imperial')).toBeChecked()
+  await expect(unit(page, 'Wool', 'Imperial')).toBeChecked()
 })
 
 test('wool weights convert in the list, detail and editor without rounding untouched fields', async ({
@@ -83,7 +119,7 @@ test('wool weights convert in the list, detail and editor without rounding untou
   const read = async () => (await page.request.get('/api/herd')).json()
   const original = await read()
   await openAppearance(page)
-  await page.getByRole('radio', { name: /Imperial/ }).check()
+  await unit(page, 'Wool', 'Imperial').check()
   await expect(page.getByRole('status')).toHaveText('Saved')
   expect(await read()).toEqual(original)
   await page.getByRole('navigation').getByText('Rabbits').click()
@@ -93,6 +129,12 @@ test('wool weights convert in the list, detail and editor without rounding untou
   await expect(page.getByText('Prime (oz)')).toBeVisible()
   await expect(page.getByText('Thirds (oz)')).toBeVisible()
   await expect(page.getByText('Date sheared')).toBeVisible()
+  await expect(page.getByText('Weight (g)')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Maple.*0\.49.*06\/01\/2025.*4150/ })).toBeVisible()
+  await openAppearance(page)
+  await unit(page, 'Body', 'Imperial').check()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  await page.goto('/wool')
   await expect(page.getByText('Weight (lb)')).toBeVisible()
   await expect(page.getByRole('link', { name: /Maple.*0\.49.*06\/01\/2025.*9\.15/ })).toBeVisible()
   await page.getByLabel('Search records').fill('8.64')
@@ -115,7 +157,10 @@ test('wool weights convert in the list, detail and editor without rounding untou
     bodyWeight: '4082.33133',
   })
   await openAppearance(page)
-  await page.getByRole('radio', { name: /Metric/ }).check()
+  await unit(page, 'Wool', 'Metric').check()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+  await expect(unit(page, 'Body', 'Imperial')).toBeChecked()
+  await unit(page, 'Body', 'Metric').check()
   await expect(page.getByRole('status')).toHaveText('Saved')
   await page.goto('/wool')
   await expect(page.getByText('Prime (g)')).toBeVisible()
@@ -160,13 +205,14 @@ test.describe('touch settings', () => {
     await page.getByRole('link', { name: 'Settings' }).tap()
     await page.getByRole('link', { name: 'Appearance' }).tap()
     await page.route('**/_serverFn/**', (route) => route.abort(), { times: 1 })
-    await page.getByText('Imperial', { exact: true }).tap()
+    await unit(page, 'Wool', 'Imperial').tap()
     await expect(page.getByRole('alert')).toContainText('Could not save')
-    await expect(page.getByRole('radio', { name: /Metric/ })).toBeChecked()
-    await page.getByText('Imperial', { exact: true }).tap()
+    await expect(unit(page, 'Wool', 'Metric')).toBeChecked()
+    await unit(page, 'Wool', 'Imperial').tap()
     await expect(page.getByRole('status')).toHaveText('Saved')
     await page.reload()
-    await expect(page.getByRole('radio', { name: /Imperial/ })).toBeChecked()
+    await expect(unit(page, 'Wool', 'Imperial')).toBeChecked()
+    await expect(unit(page, 'Body', 'Metric')).toBeChecked()
   })
 })
 
