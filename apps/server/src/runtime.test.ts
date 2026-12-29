@@ -172,3 +172,32 @@ test('admin uses admin.<domain-name> for Turnstile, Google, and write origins', 
   const callback = new URL(login.headers.get('location')!).searchParams.get('redirect_uri')
   assert.equal(callback, site + '/api/callback')
 })
+
+test('an explicit admin origin allows only the dedicated production hostname', async (t) => {
+  const base = 'https://rabbitry-five.vercel.app'
+  const site = 'https://rabbitry-admin.vercel.app'
+  const config = { ...env, NODE_ENV: 'production', APP_ORIGIN: base, ADMIN_ORIGIN: site }
+  const path = site + '/api/login'
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ success: true, hostname: new URL(site).hostname, action: 'login' }),
+  )
+  const app = runtime(new Request(path), config, true)
+  const response = await app.api(new Request(path, post(site)))
+  assert.equal(response.status, 303)
+  assert.equal(
+    new URL(response.headers.get('location')!).searchParams.get('redirect_uri'),
+    site + '/api/callback',
+  )
+  for (const [host, origin] of [
+    [base, site],
+    [base, base],
+    ['https://rabbitry-admin-preview.vercel.app', site],
+    ['https://admin.rabbitry-five.vercel.app', site],
+    [site, site + '/path'],
+    ['http://admin.example.com', 'http://admin.example.com'],
+  ]) {
+    const request = new Request(host)
+    const blocked = runtime(request, { ...config, ADMIN_ORIGIN: origin }, true)
+    assert.equal((await blocked.initial(request)).session?.configured, false)
+  }
+})
