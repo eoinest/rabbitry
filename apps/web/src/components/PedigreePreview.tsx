@@ -8,7 +8,7 @@ export function PedigreePreview({ format, gender }: { format: PdfFormat; gender:
     <svg
       viewBox="0 0 88 68"
       aria-hidden="true"
-      className="w-14 shrink-0 rounded-sm bg-white shadow-sm ring-1 ring-neutral-200 sm:w-16"
+      className="w-16 shrink-0 rounded-sm bg-white shadow-sm ring-1 ring-neutral-200 sm:w-22"
     >
       {format === 'Horizontal tree' ? (
         <>

@@ -41,7 +41,6 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [qr, setQr] = useState<{ png?: string; error?: string } | null>(null)
   const [pdfError, setPdfError] = useState('')
-  const error = qr ? qr.error : pdfError
   const [downloading, setDownloading] = useState(false)
   const [cycle, setCycle] = useState(false)
   const name = label(rabbit)
@@ -112,25 +111,13 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
         id="rabbit-export"
         popover="auto"
         ref={dialog}
-        aria-labelledby="rabbit-export-title"
+        aria-labelledby={qr ? 'rabbit-qr-title' : 'rabbit-export-title'}
         className="wrap-anywhere"
       >
-        <div className="mb-3 flex items-center gap-2">
-          {qr && (
-            <button
-              className="soft -ml-2 shrink-0"
-              aria-label="Back to export options"
-              onClick={() => setQr(null)}
-            >
-              <ArrowLeft size={18} />
-            </button>
-          )}
-          <h2 id="rabbit-export-title" className="flex-1 text-xl font-semibold tracking-tight">
-            {qr ? 'QR code for ' : 'Export '}
-            {name}
-          </h2>
+        {/* Both views size the same grid cell, including while the QR library loads. */}
+        <div className="grid">
           <button
-            className="soft -mr-2 shrink-0"
+            className="soft col-start-1 row-start-1 z-10 -mr-2 self-start justify-self-end"
             aria-label="Close"
             popoverTarget="rabbit-export"
             popoverTargetAction="hide"
@@ -138,13 +125,17 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
           >
             <X size={18} />
           </button>
-        </div>
-        {!qr ? (
-          <>
+          <div className="col-start-1 row-start-1 flex flex-col inert:invisible" inert={!!qr}>
+            <h2
+              id="rabbit-export-title"
+              className="mr-11 mb-3 flex min-h-10 items-center text-xl font-semibold tracking-tight max-sm:min-h-11"
+            >
+              Export {name}
+            </h2>
             {(['IAGARB', 'Horizontal tree'] as const).map((format) => (
               <button
                 key={format}
-                className="action gap-4 py-3"
+                className="action grow gap-4 py-3"
                 aria-label={`Download ${format} PDF`}
                 disabled={!hydrated || downloading}
                 onClick={() => downloadPdf(format)}
@@ -165,45 +156,62 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
             ))}
             <hr className="my-2 border-neutral-100" />
             <button
-              className="action min-h-12"
+              className="action min-h-12 grow"
               disabled={!hydrated || downloading}
               onClick={showQr}
             >
               <QrCode size={18} /> QR code
               <ChevronRight className="ml-auto text-neutral-400" size={16} />
             </button>
-          </>
-        ) : (
-          <>
-            {qr.png && (
-              <img className="mx-auto my-3 w-60" src={qr.png} alt={name + ' cage label'} />
+            {cycle && (
+              <p role="status" className="mt-3 text-sm text-amber-800">
+                The PDF leaves repeated ancestors blank where parent links form a loop.
+              </p>
             )}
+            {pdfError && (
+              <p className="mt-3 text-sm text-red-700" role="alert">
+                {pdfError}
+              </p>
+            )}
+          </div>
+          <div className="col-start-1 row-start-1 inert:invisible" inert={!qr}>
+            <div className="mr-11 mb-3 flex items-center gap-2">
+              <button
+                className="soft -ml-2 shrink-0"
+                aria-label="Back to export options"
+                onClick={() => setQr(null)}
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <h2 id="rabbit-qr-title" className="text-xl font-semibold tracking-tight">
+                QR code for {name}
+              </h2>
+            </div>
+            <div className="flex h-64 max-h-[40dvh] items-center justify-center">
+              {qr?.png && (
+                <img className="size-full object-contain" src={qr.png} alt={name + ' cage label'} />
+              )}
+              {qr?.error && (
+                <p className="text-sm text-red-700" role="alert">
+                  {qr.error}
+                </p>
+              )}
+            </div>
             <p className="mt-3 text-sm text-neutral-600">
               Only you can open this record. Sign in on the scanning device if prompted.
             </p>
-            {qr.png && (
-              <div className="mt-5 flex justify-center">
-                <a
-                  className="btn"
-                  href={qr.png}
-                  download={(name + ' - QR.png').replace(/[\\/:*?"<>|]/g, '')}
-                >
-                  <Download size={16} /> Download PNG
-                </a>
-              </div>
-            )}
-          </>
-        )}
-        {cycle && (
-          <p role="status" className="mt-3 text-sm text-amber-800">
-            The PDF leaves repeated ancestors blank where parent links form a loop.
-          </p>
-        )}
-        {error && (
-          <p className="mt-3 text-sm text-red-700" role="alert">
-            {error}
-          </p>
-        )}
+            <div className="mt-5 flex justify-center">
+              <a
+                className="btn inert:invisible"
+                inert={!qr?.png}
+                href={qr?.png}
+                download={(name + ' - QR.png').replace(/[\\/:*?"<>|]/g, '')}
+              >
+                <Download size={16} /> Download PNG
+              </a>
+            </div>
+          </div>
+        </div>
       </dialog>
     </>
   )

@@ -22,10 +22,26 @@ test('a cage label opens the matching private rabbit after sign-in on another de
   expect(pathname).toMatch(rabbitPath)
   const maple = await page.getByRole('link', { name: 'Maple' }).getAttribute('href')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await page.getByRole('button', { name: 'QR code' }).click()
+  const menu = page.getByRole('dialog', { name: 'Export Poppy' })
+  const menuBox = await menu.boundingBox()
   const dialog = page.getByRole('dialog', { name: 'QR code for Poppy' })
+  // Hold the lazy import so even a single frame of collapsed content is detectable.
+  const { promise, resolve } = Promise.withResolvers<void>()
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'script') await promise
+    await route.fallback()
+  })
+  try {
+    await page.getByRole('button', { name: 'QR code' }).click()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('link', { name: 'Download PNG' })).toBeHidden()
+    expect(await dialog.boundingBox()).toEqual(menuBox)
+  } finally {
+    resolve()
+  }
   const image = dialog.getByRole('img', { name: 'Poppy cage label' })
   await expect(image).toBeVisible()
+  expect(await dialog.boundingBox()).toEqual(menuBox)
   const downloading = page.waitForEvent('download')
   await dialog.getByRole('link', { name: 'Download PNG' }).click()
   const file = await downloading
@@ -45,6 +61,9 @@ test('a cage label opens the matching private rabbit after sign-in on another de
   const code = jsQR(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height)
   expect(code?.data).toBe(origin + pathname)
 
+  await dialog.getByRole('button', { name: 'Back to export options' }).click()
+  expect(await menu.boundingBox()).toEqual(menuBox)
+
   const phone = await browser.newPage({
     extraHTTPHeaders: account,
     viewport: { width: 320, height: 640 },
@@ -59,8 +78,13 @@ test('a cage label opens the matching private rabbit after sign-in on another de
     await expect(phone).toHaveURL(code!.data)
     await expect(phone.getByRole('heading', { name: 'Poppy' })).toBeVisible()
     await phone.getByRole('button', { name: 'Export', exact: true }).tap()
-    await phone.getByRole('button', { name: 'QR code' }).tap()
+    const sheet = phone.getByRole('dialog')
+    const qr = sheet.getByRole('button', { name: 'QR code' })
+    await expect(qr).toBeEnabled()
+    const sheetBox = await sheet.boundingBox()
+    await qr.tap()
     await expect(phone.getByRole('link', { name: 'Download PNG' })).toBeInViewport()
+    expect(await sheet.boundingBox()).toEqual(sheetBox)
     expect(await phone.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(
       320,
     )
