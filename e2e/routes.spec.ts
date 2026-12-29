@@ -7,6 +7,7 @@ test('URLs retain search, filters, records, and browser history', async ({ page 
   await signIn(page)
   await importTestHerd(page)
   const search = page.getByLabel('Search records')
+  await expect(search).toHaveAttribute('placeholder', 'Name, tattoo, or breed')
   await page.getByRole('button', { name: 'Active', exact: true }).click()
   await expect(page).toHaveURL(/filter=active/)
   await search.fill('FL05')

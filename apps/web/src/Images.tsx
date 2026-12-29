@@ -55,7 +55,7 @@ export function Images({ rabbitId = null }: { rabbitId?: string | null }) {
       return
     }
     if (Array.isArray(selection) && selection.some((item) => !types.includes(item.type))) {
-      setError('Choose JPEG, PNG or WebP images.')
+      setError('Choose JPEG, PNG, or WebP images.')
       return
     }
     let nextVersion = version

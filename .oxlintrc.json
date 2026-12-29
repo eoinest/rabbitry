@@ -2,8 +2,15 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["**/routeTree.gen.ts"],
   "jsPlugins": ["@rabbitry/lints"],
+  "overrides": [
+    {
+      "files": ["**/*.test.*", "**/*.spec.*"],
+      "rules": { "rabbitry/require-oxford-comma": "off" }
+    }
+  ],
   "rules": {
     "rabbitry/no-greebling": "error",
+    "rabbitry/require-oxford-comma": "error",
     "no-restricted-imports": [
       "error",
       {

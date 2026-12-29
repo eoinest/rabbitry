@@ -15,7 +15,7 @@ const formats = [
     name: 'Full backup',
     description: 'All records in a file you can restore in RabbitTree.',
   },
-  { kind: 'xml', name: 'Rabbit Register', description: 'Rabbits, litters and wool records.' },
+  { kind: 'xml', name: 'Rabbit Register', description: 'Rabbits, litters, and wool records.' },
   { kind: 'csv', name: 'Kintraks', description: 'Rabbits only, including pedigree fields.' },
 ] as const
 

@@ -12,7 +12,7 @@ const url = new URL('postgresql://localhost/' + database)
 url.username = userInfo().username
 url.searchParams.set('host', root)
 const action = process.argv[2]
-if (!['setup', 'start', 'stop'].includes(action)) throw new Error('Expected setup, start or stop.')
+if (!['setup', 'start', 'stop'].includes(action)) throw new Error('Expected setup, start, or stop.')
 const file = existsSync(envFile) ? readFileSync(envFile, 'utf8') : ''
 const env = { ...parseEnv(file), ...process.env }
 if (action !== 'stop') {

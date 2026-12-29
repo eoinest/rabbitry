@@ -248,7 +248,7 @@ export function createApp({ origin, login, store, turnstile, bucket }: Config) {
       if (rabbitId && existing.length >= maxRabbitPhotos)
         return { status: 400, error: `A rabbit can have up to ${maxRabbitPhotos} photos.` }
       const bytes = await prepareImage(change, rabbitId === null)
-      if (!bytes) return { status: 400, error: 'Choose a valid JPEG, PNG or WebP image.' }
+      if (!bytes) return { status: 400, error: 'Choose a valid JPEG, PNG, or WebP image.' }
       uploaded = randomUUID()
       try {
         await bucket.put(imageKey(user, uploaded), bytes)

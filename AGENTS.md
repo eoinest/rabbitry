@@ -17,10 +17,11 @@ Run `pnpm install --frozen-lockfile` and `pnpm db:generate` from the repository 
 
 ## Application conventions
 
+- Use the [Oxford comma](.agents/skills/use-oxford-comma/SKILL.md) in English lists of three or more items.
 - Use file routes in `apps/web/src/routes`. Start generates `routeTree.gen.ts` during development and builds. Keep the generated file in version control and leave edits to the generator.
-- Use typed links with path parameters for records and views. Validate shareable list state in the URL. Keep credentials, drafts and private record contents out of URLs.
+- Use typed links with path parameters for records and views. Validate shareable list state in the URL. Keep credentials, drafts, and private record contents out of URLs.
 - Await required account data in the route loader. Loaders can run in either environment. Call server functions directly and verify the session on each private read or write. Keep personalized responses private and uncached.
 - Use `useServerFn` in mutation handlers and await router invalidation after a successful account write. Keep the version check and retain drafts on conflict.
 - Require sign-in before rendering the register. Keep herd storage in PostgreSQL and preserve account version checks.
-- Avoid loading screens, placeholder records and effects. Derive values during render, perform actions in event handlers and subscribe to browser state with `useSyncExternalStore`. Keep validation, failure messages and duplicate submission guards.
-- Run `pnpm check` and `pnpm exec playwright test`. Check SSR HTML, anonymous access, account separation, navigation, reload after writes, stale saves and touch workflows.
+- Avoid loading screens, placeholder records, and effects. Derive values during render, perform actions in event handlers, and subscribe to browser state with `useSyncExternalStore`. Keep validation, failure messages, and duplicate submission guards.
+- Run `pnpm check` and `pnpm exec playwright test`. Check SSR HTML, anonymous access, account separation, navigation, reload after writes, stale saves, and touch workflows.

@@ -91,7 +91,7 @@ function ImportPage() {
                 {preview ? 'Choose another file' : 'Choose file'}
               </span>
               <span id="file-formats" className="mt-1 block text-neutral-500">
-                Rabbit Register XML, Kintraks CSV or RabbitTree JSON
+                Rabbit Register XML, Kintraks CSV, or RabbitTree JSON
               </span>
             </span>
             <FolderOpen size={18} className="shrink-0" />

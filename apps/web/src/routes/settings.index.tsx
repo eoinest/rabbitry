@@ -121,7 +121,7 @@ function GeneralPage() {
             />
           </label>
           <p className="-mt-2 font-normal text-neutral-600">
-            Your name, phone number and this address print below the signature. Leave any field
+            Your name, phone number, and this address print below the signature. Leave any field
             blank to omit it.
           </p>
           {additionalAddresses.map((address, index) => (

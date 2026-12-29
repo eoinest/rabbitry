@@ -188,7 +188,7 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
           <input
             type="search"
             aria-label="Search records"
-            placeholder={kind === 'rabbits' ? 'Name, tattoo or breed' : 'Search records'}
+            placeholder={kind === 'rabbits' ? 'Name, tattoo, or breed' : 'Search records'}
             className="min-w-0 flex-1 bg-transparent text-sm outline-none!"
             value={query}
             onChange={(e) => {

@@ -75,6 +75,8 @@ pnpm exec playwright install chromium
 pnpm exec playwright test
 ```
 
+Run `pnpm lint:oxford-comma` to check for missing Oxford commas in JSX text, strings, and template literals. The rule also runs in `pnpm lint` and `pnpm check`. Review [lists split across markup or built at runtime](.agents/skills/use-oxford-comma/SKILL.md) manually.
+
 Run `pnpm lint:greebling` to check for decorative subtitles. The same rule runs in `pnpm lint` and `pnpm check`. It flags static text directly after JSX headings. Let the heading lead straight to the content or actions. Keep necessary instructions near the relevant control.
 
 Set `RABBITRY_XML` to an absolute path outside the repository to include an optional local XML round-trip test. Keep real data and credentials out of commits.

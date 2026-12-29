@@ -1,0 +1,3 @@
+interface:
+  display_name: 'Use the Oxford Comma'
+  short_description: 'Check English lists in UI copy and documentation'

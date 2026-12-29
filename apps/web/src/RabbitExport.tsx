@@ -145,7 +145,7 @@ export function RabbitExport({ rabbit }: { rabbit: Animal }) {
                   {format} PDF
                   <span className="mt-0.5 block text-xs font-normal text-neutral-500">
                     {format === 'IAGARB'
-                      ? 'Judging, points and wool'
+                      ? 'Judging, points, and wool'
                       : contact.address || contact.phone || contact.farmAddress
                         ? 'Includes your contact details'
                         : 'Three generations in color'}
