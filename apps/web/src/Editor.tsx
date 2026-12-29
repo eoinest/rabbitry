@@ -553,7 +553,6 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
                 {field(row, 'owner', 'Owner', 'text', true)}
                 {field(row, 'sold', 'Date sold', 'date')}
                 {field(row, 'died', 'Date of death', 'date')}
-                {field(row, 'gwAw', 'GW/AW', 'text', true)}
               </div>
             </details>
             <details
@@ -608,6 +607,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
                       />
                     </Field>
                   ))}
+                  {field(row, 'gwAw', 'GW/AW', 'text', true)}
                 </fieldset>
               </div>
             </details>

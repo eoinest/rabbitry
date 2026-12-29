@@ -18,8 +18,11 @@ export const pointLabels: Record<keyof Points, string> = {
 
 export function Judging({ rabbit }: { rabbit: Animal }) {
   const { user } = useRegister()
-  const { judging = {}, points } = rabbit
-  const scores = POINT_KEYS.filter((key) => points[key])
+  const { judging = {}, points, gwAw } = rabbit
+  const scores = [
+    ...POINT_KEYS.map((key) => ({ label: pointLabels[key], value: points[key] })),
+    { label: 'GW/AW', value: gwAw },
+  ].filter(({ value }) => value)
   const fields = judgingKeys.filter((key) => judging[key])
   return (
     <details aria-label="Judging" className="group border-b border-neutral-100 text-sm">
@@ -53,10 +56,10 @@ export function Judging({ rabbit }: { rabbit: Animal }) {
           aria-label="IAGARB points"
           className="mb-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4"
         >
-          {scores.map((key) => (
-            <div key={key}>
-              <dt className="caption mb-1">{pointLabels[key]}</dt>
-              <dd className="max-sm:text-base">{points[key]}</dd>
+          {scores.map(({ label, value }) => (
+            <div key={label}>
+              <dt className="caption mb-1">{label}</dt>
+              <dd className="max-sm:text-base">{value}</dd>
             </div>
           ))}
         </dl>

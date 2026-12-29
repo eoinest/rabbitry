@@ -390,7 +390,6 @@ export function Detail({ herd, id, issues }: { herd: Herd; id: string; issues: I
           Owner: r.owner,
           Sold: formatDate(r.sold),
           Died: formatDate(r.died),
-          'GW/AW': r.gwAw,
         }).map(([k, v]) =>
           v ? (
             <div key={k}>
