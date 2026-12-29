@@ -7,6 +7,7 @@ A free, open-source register for rabbit breeders. Open a rabbit and choose **Exp
 ## Everyday use
 
 - Use **Breeders** to save a name and optional address in your account. Choose a breeder or add one when editing a rabbit. Editing a breeder updates every linked rabbit. Choose **None** to unlink a rabbit. You can delete a breeder once no rabbits use it.
+- Choose **Breeders → Merge breeders** to review similar names or select two breeders manually. Pick the name and address to keep, then confirm. All linked rabbits, including archived ones, move to the selected breeder. The other breeder is removed.
 - The **Horizontal tree PDF** prints the tattoo, breed, breeder or farm name and breeder address at the top. When a rabbit has no breeder details, the PDF uses your farm name and address from **Settings → General**.
 - Under **Settings → General**, save your name, phone number and personal addresses. The name defaults to your account name. Only the address in **Personal address** prints below the signature. Select **Use on pedigree** to swap in another address, then save. Clear any field to omit it.
 - Choose a breed or enter a custom one. Browse offspring and restore imported archived rabbits.

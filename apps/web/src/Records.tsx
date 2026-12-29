@@ -7,7 +7,7 @@ import { Judging } from './Judging'
 import { useMemo } from 'react'
 import { archived, label, labelWithTattoo, type Herd, type Kind } from '@rabbitry/core/model'
 import { formatDate, formatGender } from '@pedigree/iagarb'
-import { ChevronRight, ArrowLeft, Plus, Search } from 'lucide-react'
+import { ChevronRight, ArrowLeft, Plus, Search, Merge } from 'lucide-react'
 import type { Issue } from '@rabbitry/core/review'
 export const sections = {
   rabbits: 'Rabbits',
@@ -195,6 +195,12 @@ export function Records({ herd, kind, issues, list, setList }: Props) {
             }}
           />
         </label>
+        {kind === 'breeders' && herd.breeders.length > 1 && (
+          <Link className="soft -ml-2 sm:ml-0" to="/breeders/merge" search>
+            <Merge size={16} />
+            Merge breeders
+          </Link>
+        )}
         {filters.length > 1 && (
           <div className="flex gap-1 max-sm:w-full">
             {filters.map((f) => (

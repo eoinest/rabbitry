@@ -16,6 +16,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UserIdRabbitIdRouteImport } from './routes/$userId.$rabbitId'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as BreedersIndexRouteImport } from './routes/breeders.index'
+import { Route as BreedersMergeRouteImport } from './routes/breeders.merge'
 import { Route as BreedersNewRouteImport } from './routes/breeders.new'
 import { Route as LittersIndexRouteImport } from './routes/litters.index'
 import { Route as LittersNewRouteImport } from './routes/litters.new'
@@ -63,6 +64,11 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
 const BreedersIndexRoute = BreedersIndexRouteImport.update({
   id: '/breeders/',
   path: '/breeders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BreedersMergeRoute = BreedersMergeRouteImport.update({
+  id: '/breeders/merge',
+  path: '/breeders/merge',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BreedersNewRoute = BreedersNewRouteImport.update({
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
+  '/breeders/merge': typeof BreedersMergeRoute
   '/breeders/new': typeof BreedersNewRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/import': typeof ImportRoute
   '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
+  '/breeders/merge': typeof BreedersMergeRoute
   '/breeders/new': typeof BreedersNewRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/$userId/$rabbitId': typeof UserIdRabbitIdRoute
   '/api/$': typeof ApiSplatRoute
+  '/breeders/merge': typeof BreedersMergeRoute
   '/breeders/new': typeof BreedersNewRoute
   '/litters/new': typeof LittersNewRoute
   '/rabbits/new': typeof RabbitsNewRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/$userId/$rabbitId'
     | '/api/$'
+    | '/breeders/merge'
     | '/breeders/new'
     | '/litters/new'
     | '/rabbits/new'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/$userId/$rabbitId'
     | '/api/$'
+    | '/breeders/merge'
     | '/breeders/new'
     | '/litters/new'
     | '/rabbits/new'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/$userId/$rabbitId'
     | '/api/$'
+    | '/breeders/merge'
     | '/breeders/new'
     | '/litters/new'
     | '/rabbits/new'
@@ -273,6 +285,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   UserIdRabbitIdRoute: typeof UserIdRabbitIdRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  BreedersMergeRoute: typeof BreedersMergeRoute
   BreedersNewRoute: typeof BreedersNewRoute
   LittersNewRoute: typeof LittersNewRoute
   RabbitsNewRoute: typeof RabbitsNewRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       path: '/breeders'
       fullPath: '/breeders/'
       preLoaderRoute: typeof BreedersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/breeders/merge': {
+      id: '/breeders/merge'
+      path: '/breeders/merge'
+      fullPath: '/breeders/merge'
+      preLoaderRoute: typeof BreedersMergeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/breeders/new': {
@@ -453,6 +473,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   UserIdRabbitIdRoute: UserIdRabbitIdRoute,
   ApiSplatRoute: ApiSplatRoute,
+  BreedersMergeRoute: BreedersMergeRoute,
   BreedersNewRoute: BreedersNewRoute,
   LittersNewRoute: LittersNewRoute,
   RabbitsNewRoute: RabbitsNewRoute,
