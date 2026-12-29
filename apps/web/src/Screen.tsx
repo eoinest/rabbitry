@@ -1,3 +1,4 @@
+import type { ParentLinks } from '@rabbitry/core/parentMatches'
 import { useState, type ReactNode } from 'react'
 import { Link, useHydrated, useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { Plus, Rabbit, Layers, Scissors, Download, ContactRound } from 'lucide-react'
@@ -150,10 +151,10 @@ export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
       return navigate({ ...rabbitTarget(user.id, id), state: true, search: true, replace: true })
     return navigate({ to: lists[kind], search: true, replace: true })
   }
-  async function save(data: Herd) {
+  async function save(data: Herd, parentLinks?: ParentLinks) {
     setError('')
     try {
-      const createdRabbitId = await commit(data)
+      const createdRabbitId = await commit(data, parentLinks)
       const rabbitId = id || createdRabbitId
       if (kind === 'rabbits' && rabbitId && (!id || data.rabbits.some((r) => r.id === id))) {
         await navigate({
@@ -180,7 +181,7 @@ export function EditPage({ kind, id = '' }: { kind: Kind; id?: string }) {
           id={id}
           busy={busy || !hydrated}
           onCancel={back}
-          onSave={(data) => void save(data)}
+          onSave={(data, links) => void save(data, links)}
         />
       </div>
     </Frame>

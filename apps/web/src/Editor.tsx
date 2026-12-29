@@ -1,3 +1,4 @@
+import { parentMatches, type ParentLinks } from '@rabbitry/core/parentMatches'
 import { Link, useHydrated, useLocation, useSearch } from '@tanstack/react-router'
 import { formatDate, formatGender, POINT_KEYS } from '@pedigree/iagarb'
 import { useRegister } from './Register'
@@ -5,6 +6,7 @@ import { rabbitTarget } from './paths'
 import { weightUnits, displayWeight, toGrams, type WeightUnit } from './weights'
 import { pointLabels } from './Judging'
 import { useMediaQuery } from './useMediaQuery'
+import { ParentMatches } from './ParentMatches'
 import { DeleteRabbit } from './DeleteRabbit'
 import { BreedPicker } from './BreedPicker'
 import { ParentPicker, rabbitDescriptions } from './ParentPicker'
@@ -28,7 +30,7 @@ type Props = {
   herd: Herd
   kind: Kind
   id: string
-  onSave: (next: Herd) => void
+  onSave: (next: Herd, parentLinks?: ParentLinks) => void
   onCancel: () => void
   busy: boolean
   saveError: string
@@ -311,6 +313,11 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
   const [before] = useState<Row>(() => herd[kind].find((r) => r.id === id) ?? blank(herd, kind))
   const [row, setRow] = useState<Row>(before)
   const [error, setError] = useState('')
+  const [review, setReview] = useState<{
+    data: Herd
+    parent: Animal
+    matches: ReturnType<typeof parentMatches>
+  } | null>(null)
   const [newBreeder, setNewBreeder] = useState<Breeder | null>(null)
   const breeders = useMemo(
     () =>
@@ -388,7 +395,7 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
   )
   const save = (event: FormEvent) => {
     event.preventDefault()
-    if (busy) return
+    if (busy || review) return
     const problem = validate(row, before, herd, !id)
     if (problem) return setError(problem)
     let next = row
@@ -409,7 +416,18 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
       }
     }
     const items = data[kind]
-    onSave({ ...data, [kind]: id ? items.map((r) => (r.id === id ? next : r)) : [...items, next] })
+    const updated = {
+      ...data,
+      [kind]: id ? items.map((r) => (r.id === id ? next : r)) : [...items, next],
+    }
+    if ('sex' in next) {
+      const matches = parentMatches(herd.rabbits, next)
+      if (matches.length) {
+        setReview({ data: updated, parent: next, matches })
+        return
+      }
+    }
+    onSave(updated)
   }
   const title = { rabbits: 'rabbit', litters: 'litter', wool: 'wool record', breeders: 'breeder' }[
     kind
@@ -705,6 +723,21 @@ export function Editor({ herd, kind, id, onSave, onCancel, busy, saveError, warn
         {!mobile && cancel}
         {!mobile && submit}
       </div>
+      {review && (
+        <ParentMatches
+          parent={review.parent}
+          matches={review.matches}
+          onCancel={() => setReview(null)}
+          onConfirm={(childIds) => {
+            if (busy) return
+            setReview(null)
+            onSave(
+              review.data,
+              childIds.length ? { parentId: review.parent.id, childIds } : undefined,
+            )
+          }}
+        />
+      )}
       {linked.length > 0 && <BreederRabbits id={id} rabbits={linked} />}
     </form>
   )

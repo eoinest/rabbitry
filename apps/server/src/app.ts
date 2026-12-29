@@ -9,6 +9,7 @@ import {
   type HerdData,
   type PedigreeContact,
 } from '@rabbitry/core/model'
+import { linkOffspring } from '@rabbitry/core/parentMatches'
 import type { store as database, Identity } from '@rabbitry/db'
 import type { googleLogin } from './google.js'
 import { challenge, type Turnstile } from './turnstile.js'
@@ -223,6 +224,26 @@ export function createApp({ origin, login, store, turnstile }: Config) {
     if (!isHerd(previous)) throw new Error('Invalid saved herd')
 
     const { herd, createdRabbitId } = assignRabbitIds(linkBreeders(payload.data), previous)
+    if ('parentLinks' in payload && payload.parentLinks !== undefined) {
+      const links = payload.parentLinks
+      if (
+        !links ||
+        typeof links !== 'object' ||
+        !('parentId' in links) ||
+        typeof links.parentId !== 'string' ||
+        !('childIds' in links) ||
+        !Array.isArray(links.childIds) ||
+        !links.childIds.every((id) => typeof id === 'string')
+      )
+        return { status: 400, error: 'Invalid parent links.' }
+      const rabbits = linkOffspring(
+        herd.rabbits,
+        links.parentId || createdRabbitId || '',
+        links.childIds,
+      )
+      if (!rabbits) return { status: 400, error: 'Check the selected offspring and try again.' }
+      herd.rabbits = rabbits
+    }
     if ('highestDeletedRabbitId' in herd) delete herd.highestDeletedRabbitId
     const snapshot = JSON.stringify(herd)
     if (Buffer.byteLength(snapshot) > limit)

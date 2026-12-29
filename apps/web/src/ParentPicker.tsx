@@ -73,7 +73,7 @@ export function ParentPicker({ role, rabbits, id, name, onChange }: Props) {
           aria-controls={expanded ? list : undefined}
           aria-activedescendant={matches[active] ? list + '-' + active : undefined}
           autoComplete="off"
-          placeholder={rabbits.length ? 'Search or type a name' : 'Type a name'}
+          placeholder={rabbits.length ? 'Search or type a name or tattoo' : 'Type a name or tattoo'}
           className="h-11 w-full min-w-0 rounded-md bg-neutral-50 pr-11 pl-3 text-base outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-700 sm:h-10 sm:text-sm"
           value={id ? (descriptions.get(id) ?? 'Unlinked rabbit') : name}
           onFocus={(event) => {

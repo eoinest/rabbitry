@@ -1,3 +1,4 @@
+import type { ParentLinks } from '@rabbitry/core/parentMatches'
 import { createContext, use, useMemo, useState, type ReactNode } from 'react'
 import { review, type Issue } from '@rabbitry/core/review'
 import type { Herd, PedigreeContact } from '@rabbitry/core/model'
@@ -16,7 +17,7 @@ type RegisterState = {
   issues: Issue[]
   empty: boolean
   busy: boolean
-  commit: (herd: Herd) => Promise<string | undefined>
+  commit: (herd: Herd, parentLinks?: ParentLinks) => Promise<string | undefined>
 }
 
 const Context = createContext<RegisterState | null>(null)
@@ -54,11 +55,11 @@ export function Register({
     !herd.wool.length &&
     !herd.originalXml
   const issues = useMemo(() => review(herd), [herd])
-  async function commit(data: Herd) {
+  async function commit(data: Herd, parentLinks?: ParentLinks) {
     setBusy(true)
     try {
       const result = await persist({
-        data: { userId: user.id, email: user.email, version: snapshot.version, data },
+        data: { userId: user.id, email: user.email, version: snapshot.version, data, parentLinks },
       })
       if (result.status === 401) await router.invalidate({ sync: true })
       if (result.error) throw new Error(result.error)

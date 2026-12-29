@@ -5,6 +5,7 @@
   "exports": {
     "./model": "./src/model.ts",
     "./exchange": "./src/exchange.ts",
+    "./parentMatches": "./src/parentMatches.ts",
     "./review": "./src/review.ts"
   },
   "scripts": {
